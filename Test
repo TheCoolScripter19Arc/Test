@@ -17,8 +17,33 @@ if playerGui:FindFirstChild("ExecutorGui") then
 	playerGui.ExecutorGui:Destroy()
 end
 
-local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
-local queueTeleport = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+local function getCallable(candidates)
+	for _, fn in ipairs(candidates) do
+		if type(fn) == "function" then
+			return fn
+		end
+	end
+	return nil
+end
+
+local httpRequest = getCallable({
+	syn and syn.request,
+	http and http.request,
+	http_request,
+	request
+})
+
+local queueTeleport = getCallable({
+	queue_on_teleport,
+	syn and syn.queue_on_teleport,
+	fluxus and fluxus.queue_on_teleport
+})
+
+local copyToClipboard = getCallable({
+	setclipboard,
+	toclipboard,
+	syn and syn.write_clipboard
+})
 
 local function playClickSound()
 	local sound = Instance.new("Sound")
@@ -383,17 +408,15 @@ end)
 
 local starFloatTween = nil
 task.spawn(function()
-	-- Deterministic Fall + Exact Full-Revolution Spin so Star Lands 100% Straight (0°)
 	local fallDuration = 3.8
 	local startY = -0.25
 	local targetY = 0.42
-	local totalSpins = 2 -- Exact integer multiple of 360° guarantees 0° straight landing
+	local totalSpins = 2
 	local fallStartTime = tick()
 
 	while star and star.Parent do
 		local elapsed = tick() - fallStartTime
 		local alpha = math.clamp(elapsed / fallDuration, 0, 1)
-		-- Smooth Sine InOut curve matching position & rotation together
 		local eased = 0.5 - 0.5 * math.cos(math.pi * alpha)
 
 		star.Position = UDim2.new(0.5, 0, startY + (targetY - startY) * eased, 0)
@@ -427,7 +450,6 @@ task.spawn(function()
 	if not (star and star.Parent) then return end
 	star.Rotation = 0
 
-	-- Bright yellow circular dot sparkles bursting around the star
 	for i = 1, 14 do
 		task.spawn(function()
 			local dotSparkle = Instance.new("Frame")
@@ -569,7 +591,6 @@ local mainCorner = Instance.new("UICorner")
 mainCorner.CornerRadius = UDim.new(0, 14)
 mainCorner.Parent = mainFrame
 
--- Pure White Luxury Outline Stroke
 local mainStroke = Instance.new("UIStroke")
 mainStroke.Color = Color3.fromRGB(255, 255, 255)
 mainStroke.Thickness = 1.6
@@ -596,7 +617,6 @@ mainFrameBgGradient.Color = ColorSequence.new({
 mainFrameBgGradient.Rotation = 115
 mainFrameBgGradient.Parent = mainFrame
 
--- Top Luxury Glass Highlight Line
 local luxuryTopShine = Instance.new("Frame")
 luxuryTopShine.Size = UDim2.new(0.92, 0, 0, 1)
 luxuryTopShine.Position = UDim2.new(0.5, 0, 0, 35)
@@ -735,7 +755,6 @@ local minBtnCorner = Instance.new("UICorner")
 minBtnCorner.CornerRadius = UDim.new(0, 6)
 minBtnCorner.Parent = minimizeBtn
 
--- Upgraded Luxury Exit Button (Top-Right X)
 local mainCloseBtn = Instance.new("TextButton")
 mainCloseBtn.Size = UDim2.new(0, 28, 0, 24)
 mainCloseBtn.Position = UDim2.new(1, -32, 0.5, 0)
@@ -880,7 +899,6 @@ helpGifSprite.ZIndex = 33
 helpGifSprite.Parent = helpGifContainer
 
 local spriteCols = 19
-local spriteRows = 11
 local totalSpriteFrames = 197
 local currentSpriteFrame = 0
 local spriteAccum = 0
@@ -1059,7 +1077,6 @@ loginContainer.BackgroundTransparency = 1
 loginContainer.ZIndex = 4
 loginContainer.Parent = mainFrame
 
--- Big "AVEX" TextLabel with Flex Futuristic Font (Michroma) & Very Slow Gold/Silver Moving UIGradient
 local avexTitleLabel = Instance.new("TextLabel")
 avexTitleLabel.Size = UDim2.new(0.85, 0, 0, 50)
 avexTitleLabel.Position = UDim2.new(0.5, 0, 0.20, 0)
@@ -1134,7 +1151,6 @@ usernameBox.FocusLost:Connect(function()
 	TweenService:Create(boxStroke, TweenInfo.new(0.2), { Transparency = 0.75, Thickness = 1 }):Play()
 end)
 
--- Reworked View Player Button Container with Moving White & Gray UIStroke + Gradient Background
 local viewBtnHolder = Instance.new("Frame")
 viewBtnHolder.Size = UDim2.new(0.8, 0, 0, 44)
 viewBtnHolder.Position = UDim2.new(0.5, 0, 0.54, 0)
@@ -1285,7 +1301,6 @@ profileContainer.Visible = false
 profileContainer.ZIndex = 4
 profileContainer.Parent = mainFrame
 
--- Left Luxury Info Card (White Outlined Glass Panel)
 local leftInfoCard = Instance.new("Frame")
 leftInfoCard.Size = UDim2.fromOffset(234, 274)
 leftInfoCard.Position = UDim2.fromOffset(14, 14)
@@ -1314,7 +1329,6 @@ leftInfoStroke.Transparency = 0.25
 leftInfoStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 leftInfoStroke.Parent = leftInfoCard
 
--- Premium Header Tag inside Left Card
 local profileBadgeTag = Instance.new("TextLabel")
 profileBadgeTag.Size = UDim2.new(1, -16, 0, 14)
 profileBadgeTag.Position = UDim2.fromOffset(10, 6)
@@ -1393,7 +1407,6 @@ usernameLabel.Text = "@Username"
 usernameLabel.ZIndex = 5
 usernameLabel.Parent = leftInfoCard
 
--- Subtle White Divider inside Left Card
 local leftDivider = Instance.new("Frame")
 leftDivider.Size = UDim2.new(0.86, 0, 0, 1)
 leftDivider.Position = UDim2.new(0.5, 0, 0, 117)
@@ -1520,7 +1533,6 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- 2D Avatar Preview Frame (Luxury White Bordered Showcase)
 local avatarFrame = Instance.new("Frame")
 avatarFrame.Size = UDim2.fromOffset(146, 152)
 avatarFrame.Position = UDim2.fromOffset(332, 90)
@@ -1568,7 +1580,6 @@ avatar2DImage.ScaleType = Enum.ScaleType.Fit
 avatar2DImage.ZIndex = 5
 avatar2DImage.Parent = avatarFrame
 
--- Most Visited Place Card Underneath 2D Avatar Image (White Bordered Luxury Card)
 local mostVisitedFrame = Instance.new("Frame")
 mostVisitedFrame.Size = UDim2.fromOffset(176, 112)
 mostVisitedFrame.Position = UDim2.fromOffset(344, 232)
@@ -1669,7 +1680,6 @@ mostVisitedStats.TextXAlignment = Enum.TextXAlignment.Left
 mostVisitedStats.ZIndex = 5
 mostVisitedStats.Parent = mostVisitedFrame
 
--- Bottom Luxury Metadata Bar (Account Created & Outfit Robux Cost)
 local bottomMetaCard = Instance.new("Frame")
 bottomMetaCard.Size = UDim2.new(1, -28, 0, 56)
 bottomMetaCard.Position = UDim2.new(0.5, 0, 0, 326)
@@ -2278,9 +2288,7 @@ TeleportService.TeleportInitFailed:Connect(function(failedPlayer, teleportResult
 	end
 end)
 
--- Reliable Multi-Source Plus / Premium Membership Checker
 local function checkUserHasPlusSubscription(userId)
-	-- 1. Check any player currently in the active game server
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.UserId == userId then
 			if p.MembershipType == Enum.MembershipType.Premium then
@@ -2294,7 +2302,6 @@ local function checkUserHasPlusSubscription(userId)
 		return false
 	end
 
-	-- 2. Official public validate-membership endpoint (works without auth cookies)
 	local validated = false
 	pcall(function()
 		local valRes = httpRequest({
@@ -2312,7 +2319,6 @@ local function checkUserHasPlusSubscription(userId)
 		return true
 	end
 
-	-- 3. Fallback: Check public Roblox profile page HTML for Premium badge class
 	local profileHasIcon = false
 	pcall(function()
 		local profRes = httpRequest({
@@ -2754,7 +2760,6 @@ local function onUserSubmitted()
 	end)
 end
 
--- Play Most Visited Game Button Handler with Auto-Hiding Teleport Error
 playMostVisitedBtn.MouseButton1Click:Connect(function()
 	if not mostVisitedPlaceId or isLaunchingMostVisited then return end
 
@@ -2798,13 +2803,15 @@ playMostVisitedBtn.MouseButton1Click:Connect(function()
 end)
 
 copyIdBtn.MouseButton1Click:Connect(function()
-	if activeUserId then
+	if activeUserId and copyToClipboard then
 		pcall(function()
-			setclipboard(tostring(activeUserId))
+			copyToClipboard(tostring(activeUserId))
 		end)
 		copyIdBtn.Text = "Copied!"
 		task.wait(1.5)
 		copyIdBtn.Text = "Copy User ID"
+	elseif activeUserId then
+		setServerStatusMessage("Clipboard unavailable in this environment", Color3.fromRGB(240, 180, 60), 2.5)
 	end
 end)
 
@@ -2856,7 +2863,6 @@ profileCloseBtn.MouseButton1Click:Connect(function()
 	setServerStatusMessage("")
 end)
 
--- Cool Luxury Warning Modal Open / Close / Exit Animations
 local isWarningOpen = false
 
 mainCloseBtn.MouseButton1Click:Connect(function()
