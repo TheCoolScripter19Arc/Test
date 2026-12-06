@@ -1,2820 +1,1213 @@
--- Services
 local Players = game:GetService("Players")
-local UserService = game:GetService("UserService")
 local TweenService = game:GetService("TweenService")
-local Lighting = game:GetService("Lighting")
-local MarketplaceService = game:GetService("MarketplaceService")
-local TeleportService = game:GetService("TeleportService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
+local TeleportService = game:GetService("TeleportService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local SoundService = game:GetService("SoundService")
+local Lighting = game:GetService("Lighting")
+local CoreGui = game:GetService("CoreGui")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local LocalPlayer = Players.LocalPlayer
 
-if playerGui:FindFirstChild("ExecutorGui") then
-	playerGui.ExecutorGui:Destroy()
-end
-
-local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
-local queueTeleport = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
-
-local function playClickSound()
-	local sound = Instance.new("Sound")
-	sound.SoundId = "rbxassetid://140207837688369"
-	sound.Volume = 1
-	sound.Parent = SoundService
-	sound:Play()
-	sound.Ended:Connect(function()
-		sound:Destroy()
+local function getSafeParent()
+	local ok, target = pcall(function()
+		return (gethui and gethui()) or CoreGui
 	end)
+	if ok and target then
+		return target
+	end
+	return LocalPlayer:WaitForChild("PlayerGui")
 end
 
-local function playPopupAlertSound(soundId)
-	local sound = Instance.new("Sound")
-	sound.SoundId = "rbxassetid://" .. tostring(soundId)
-	sound.Volume = 1
-	sound.Parent = SoundService
-	sound:Play()
-	sound.Ended:Connect(function()
-		sound:Destroy()
-	end)
+local TargetParent = getSafeParent()
+
+local oldGui = TargetParent:FindFirstChild("SparkleTrackerGui")
+if oldGui then
+	oldGui:Destroy()
 end
 
--- -------------------------------------------------------------
--- 1. SUPER ULTRA ANIMATED LOADING INTRO 1 (SLOWER + VISIBLE SHADOW)
--- -------------------------------------------------------------
-local blurEffect = Instance.new("BlurEffect")
-blurEffect.Size = 40
-blurEffect.Parent = Lighting
-
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "ExecutorGui"
-screenGui.IgnoreGuiInset = true
-screenGui.ResetOnSpawn = false
-screenGui.Parent = playerGui
-
-local loadShadow = Instance.new("ImageLabel")
-loadShadow.Name = "LoadShadow"
-loadShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-loadShadow.Position = UDim2.new(0.5, 0, 0.5, 4)
-loadShadow.Size = UDim2.new(0, 392, 0, 242)
-loadShadow.BackgroundTransparency = 1
-loadShadow.ZIndex = 99
-loadShadow.Image = "rbxassetid://6014261993"
-loadShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
-loadShadow.ImageTransparency = 1
-loadShadow.ScaleType = Enum.ScaleType.Slice
-loadShadow.SliceCenter = Rect.new(49, 49, 450, 450)
-loadShadow.Parent = screenGui
-
-local loadCard = Instance.new("Frame")
-loadCard.Size = UDim2.new(0, 360, 0, 210)
-loadCard.Position = UDim2.new(0.5, 0, 0.5, 0)
-loadCard.AnchorPoint = Vector2.new(0.5, 0.5)
-loadCard.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
-loadCard.BackgroundTransparency = 1
-loadCard.BorderSizePixel = 0
-loadCard.ClipsDescendants = true
-loadCard.ZIndex = 100
-loadCard.Parent = screenGui
-
-local loadCardCorner = Instance.new("UICorner")
-loadCardCorner.CornerRadius = UDim.new(0, 22)
-loadCardCorner.Parent = loadCard
-
-local loadCardBgGradient = Instance.new("UIGradient")
-loadCardBgGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 22, 32)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 10, 16)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 25, 38))
-})
-loadCardBgGradient.Rotation = 45
-loadCardBgGradient.Parent = loadCard
-
-local loadCardStroke = Instance.new("UIStroke")
-loadCardStroke.Color = Color3.fromRGB(255, 255, 255)
-loadCardStroke.Transparency = 1
-loadCardStroke.Thickness = 1.8
-loadCardStroke.Parent = loadCard
-
-local loadStrokeGradient = Instance.new("UIGradient")
-loadStrokeGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40, 40, 40)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-})
-loadStrokeGradient.Parent = loadCardStroke
-
-local strokeAnimConn
-strokeAnimConn = RunService.RenderStepped:Connect(function(dt)
-	if loadStrokeGradient and loadStrokeGradient.Parent then
-		local t = tick() * 1.2
-		loadStrokeGradient.Offset = Vector2.new(math.sin(t) * 0.6, math.cos(t * 0.8) * 0.6)
-		loadStrokeGradient.Rotation = (loadStrokeGradient.Rotation + (dt * 80)) % 360
-	elseif strokeAnimConn then
-		strokeAnimConn:Disconnect()
-	end
-end)
-
-task.spawn(function()
-	while loadCardStroke and loadCardStroke.Parent do
-		TweenService:Create(loadCardStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Thickness = 3.2 }):Play()
-		task.wait(1.4)
-		if not (loadCardStroke and loadCardStroke.Parent) then break end
-		TweenService:Create(loadCardStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Thickness = 1.6 }):Play()
-		task.wait(1.4)
-	end
-end)
-
-local spinnerImage = Instance.new("ImageLabel")
-spinnerImage.Size = UDim2.new(0, 56, 0, 56)
-spinnerImage.Position = UDim2.new(0.5, 0, 0.24, 0)
-spinnerImage.AnchorPoint = Vector2.new(0.5, 0.5)
-spinnerImage.BackgroundTransparency = 1
-spinnerImage.Image = "rbxassetid://128328212985616"
-spinnerImage.ImageTransparency = 1
-spinnerImage.ZIndex = 102
-spinnerImage.Parent = loadCard
-
-local spinnerCorner = Instance.new("UICorner")
-spinnerCorner.CornerRadius = UDim.new(0, 14)
-spinnerCorner.Parent = spinnerImage
-
-local spinnerConn
-spinnerConn = RunService.RenderStepped:Connect(function(dt)
-	if spinnerImage and spinnerImage.Parent then
-		spinnerImage.Rotation = (spinnerImage.Rotation + (dt * 200)) % 360
-	elseif spinnerConn then
-		spinnerConn:Disconnect()
-	end
-end)
-
-local loadingLabel = Instance.new("TextLabel")
-loadingLabel.Size = UDim2.new(1, -30, 0, 24)
-loadingLabel.Position = UDim2.new(0.5, 0, 0.52, 0)
-loadingLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-loadingLabel.BackgroundTransparency = 1
-loadingLabel.Text = "SYSTEM INITIALIZATION"
-loadingLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-loadingLabel.TextSize = 14
-loadingLabel.Font = Enum.Font.GothamBold
-loadingLabel.TextTransparency = 1
-loadingLabel.ZIndex = 102
-loadingLabel.Parent = loadCard
-
-local bottomLoadingText = Instance.new("TextLabel")
-bottomLoadingText.Size = UDim2.new(1, -30, 0, 18)
-bottomLoadingText.Position = UDim2.new(0.5, 0, 0.68, 0)
-bottomLoadingText.AnchorPoint = Vector2.new(0.5, 0.5)
-bottomLoadingText.BackgroundTransparency = 1
-bottomLoadingText.Text = "Bypassing security protocols..."
-bottomLoadingText.TextColor3 = Color3.fromRGB(180, 195, 225)
-bottomLoadingText.TextSize = 11
-bottomLoadingText.Font = Enum.Font.GothamMedium
-bottomLoadingText.TextTransparency = 1
-bottomLoadingText.ZIndex = 102
-bottomLoadingText.Parent = loadCard
-
-local progressBg = Instance.new("Frame")
-progressBg.Size = UDim2.new(0.82, 0, 0, 5)
-progressBg.Position = UDim2.new(0.5, 0, 0.84, 0)
-progressBg.AnchorPoint = Vector2.new(0.5, 0.5)
-progressBg.BackgroundColor3 = Color3.fromRGB(25, 25, 38)
-progressBg.BorderSizePixel = 0
-progressBg.ZIndex = 101
-progressBg.Parent = loadCard
-
-local progressBgCorner = Instance.new("UICorner")
-progressBgCorner.CornerRadius = UDim.new(1, 0)
-progressBgCorner.Parent = progressBg
-
-local progressBar = Instance.new("Frame")
-progressBar.Size = UDim2.new(0, 0, 1, 0)
-progressBar.BackgroundColor3 = Color3.fromRGB(220, 220, 220)
-progressBar.BorderSizePixel = 0
-progressBar.ZIndex = 102
-progressBar.Parent = progressBg
-
-local progressBarCorner = Instance.new("UICorner")
-progressBarCorner.CornerRadius = UDim.new(1, 0)
-progressBarCorner.Parent = progressBar
-
-local progressGradient = Instance.new("UIGradient")
-progressGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 150, 150)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-})
-progressGradient.Parent = progressBar
-
-local progressPip = Instance.new("Frame")
-progressPip.Size = UDim2.new(0, 10, 0, 10)
-progressPip.Position = UDim2.new(1, 0, 0.5, 0)
-progressPip.AnchorPoint = Vector2.new(0.5, 0.5)
-progressPip.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-progressPip.BorderSizePixel = 0
-progressPip.ZIndex = 103
-progressPip.Parent = progressBar
-
-local pipCorner = Instance.new("UICorner")
-pipCorner.CornerRadius = UDim.new(1, 0)
-pipCorner.Parent = progressPip
-
-local function updateStatusTextAnimated(newText)
-	TweenService:Create(bottomLoadingText, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-		TextTransparency = 1,
-		Position = UDim2.new(0.5, 0, 0.64, 0)
-	}):Play()
-	task.wait(0.35)
-	bottomLoadingText.Text = newText
-	bottomLoadingText.Position = UDim2.new(0.5, 0, 0.72, 0)
-	TweenService:Create(bottomLoadingText, TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		TextTransparency = 0,
-		Position = UDim2.new(0.5, 0, 0.68, 0)
-	}):Play()
+local oldBlur = Lighting:FindFirstChild("SparkleCloseBlur")
+if oldBlur then
+	oldBlur:Destroy()
 end
 
-TweenService:Create(loadCard, TweenInfo.new(1.0, Enum.EasingStyle.Quart), { BackgroundTransparency = 0.08 }):Play()
-TweenService:Create(loadCardStroke, TweenInfo.new(1.0), { Transparency = 0.2 }):Play()
-TweenService:Create(loadShadow, TweenInfo.new(1.1), { ImageTransparency = 0.22 }):Play()
-TweenService:Create(spinnerImage, TweenInfo.new(1.0), { ImageTransparency = 0 }):Play()
-TweenService:Create(loadingLabel, TweenInfo.new(1.0), { TextTransparency = 0 }):Play()
-TweenService:Create(bottomLoadingText, TweenInfo.new(1.0), { TextTransparency = 0 }):Play()
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SparkleTrackerGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = TargetParent
 
-task.spawn(function()
-	task.wait(6)
-	local introSound = Instance.new("Sound")
-	introSound.SoundId = "rbxassetid://136534506468761"
-	introSound.Volume = 0
-	introSound.Looped = false
-	introSound.Parent = SoundService
-	introSound:Play()
-	TweenService:Create(introSound, TweenInfo.new(2.0, Enum.EasingStyle.Linear), { Volume = 1 }):Play()
-end)
+local WHITE_COLOR = Color3.fromRGB(255, 255, 255)
+local GREEN_COLOR = Color3.fromRGB(80, 255, 135)
+local RED_COLOR = Color3.fromRGB(255, 85, 85)
+local ORIGINAL_STATUS = "Waiting for Output, Please Enter Username or UserID in Textbox!"
+local FALLBACK_IMAGE = "rbxassetid://12905962634"
 
-TweenService:Create(progressBar, TweenInfo.new(5.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(0.4, 0, 1, 0) }):Play()
-task.wait(5.8)
+-- ==========================================
+-- SOUNDS
+-- ==========================================
+local function makeSound(name, assetId, volume)
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = "rbxassetid://" .. tostring(assetId)
+	s.Volume = volume or 0.65
+	s.Parent = SoundService
+	return s
+end
 
-updateStatusTextAnimated("Connecting user presence & game APIs...")
-TweenService:Create(progressBar, TweenInfo.new(6.0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(0.78, 0, 1, 0) }):Play()
-task.wait(6.3)
+local ClickSound = makeSound("ClickSound", 15675059323, 0.7)
+local NotifySound = makeSound("NotifySound", 129976960969174, 0.75)
 
-updateStatusTextAnimated("Finalizing luxury visual interface...")
-TweenService:Create(progressBar, TweenInfo.new(5.0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 1, 0) }):Play()
-task.wait(5.3)
-
-if spinnerConn then spinnerConn:Disconnect() end
-if strokeAnimConn then strokeAnimConn:Disconnect() end
-
-TweenService:Create(loadCard, TweenInfo.new(0.45), { BackgroundTransparency = 1, Size = UDim2.new(0, 300, 0, 150) }):Play()
-TweenService:Create(loadShadow, TweenInfo.new(0.45), { ImageTransparency = 1, Size = UDim2.new(0, 332, 0, 182) }):Play()
-TweenService:Create(loadCardStroke, TweenInfo.new(0.45), { Transparency = 1 }):Play()
-TweenService:Create(spinnerImage, TweenInfo.new(0.45), { ImageTransparency = 1 }):Play()
-TweenService:Create(loadingLabel, TweenInfo.new(0.45), { TextTransparency = 1 }):Play()
-TweenService:Create(bottomLoadingText, TweenInfo.new(0.45), { TextTransparency = 1 }):Play()
-TweenService:Create(progressBg, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
-TweenService:Create(progressBar, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
-TweenService:Create(progressPip, TweenInfo.new(0.45), { BackgroundTransparency = 1 }):Play()
-
-task.wait(0.5)
-loadCard:Destroy()
-loadShadow:Destroy()
-
--- -------------------------------------------------------------
--- 2. LOADING GUI 2 WITH VERY SLOW FALLING STAR & BRIGHT YELLOW DOT SPARKLES
--- -------------------------------------------------------------
-task.wait(0.4)
-
-local load2Subtitle = Instance.new("TextLabel")
-load2Subtitle.Size = UDim2.new(1, 0, 0, 20)
-load2Subtitle.Position = UDim2.new(0.5, 0, 0.565, 0)
-load2Subtitle.AnchorPoint = Vector2.new(0.5, 0.5)
-load2Subtitle.BackgroundTransparency = 1
-load2Subtitle.Text = "AVEX IDENTITY ENGINE • READY"
-load2Subtitle.TextColor3 = Color3.fromRGB(225, 205, 145)
-load2Subtitle.Font = Enum.Font.GothamMedium
-load2Subtitle.TextSize = 11
-load2Subtitle.TextTransparency = 1
-load2Subtitle.ZIndex = 110
-load2Subtitle.Parent = screenGui
-
-local load2Text = Instance.new("TextLabel")
-load2Text.Size = UDim2.new(1, 0, 0, 45)
-load2Text.Position = UDim2.new(-0.6, 0, 0.5, 0)
-load2Text.AnchorPoint = Vector2.new(0.5, 0.5)
-load2Text.BackgroundTransparency = 1
-load2Text.Text = "WELCOME TO AVEX IDENTIFY"
-load2Text.TextColor3 = Color3.fromRGB(255, 255, 255)
-load2Text.Font = Enum.Font.GothamBold
-load2Text.TextSize = 22
-load2Text.TextTransparency = 1
-load2Text.ZIndex = 110
-load2Text.Parent = screenGui
-
-local load2TextStroke = Instance.new("UIStroke")
-load2TextStroke.Color = Color3.fromRGB(235, 215, 155)
-load2TextStroke.Thickness = 1.5
-load2TextStroke.Transparency = 1
-load2TextStroke.Parent = load2Text
-
-local star = Instance.new("TextLabel")
-star.Size = UDim2.new(0, 44, 0, 44)
-star.Position = UDim2.new(0.5, 0, -0.25, 0)
-star.AnchorPoint = Vector2.new(0.5, 0.5)
-star.BackgroundTransparency = 1
-star.Text = "⭐"
-star.TextSize = 36
-star.Rotation = 0
-star.ZIndex = 112
-star.Parent = screenGui
-
-local pulseRing = Instance.new("Frame")
-pulseRing.Size = UDim2.new(0, 20, 0, 20)
-pulseRing.Position = UDim2.new(0.5, 0, 0.42, 0)
-pulseRing.AnchorPoint = Vector2.new(0.5, 0.5)
-pulseRing.BackgroundTransparency = 1
-pulseRing.BorderSizePixel = 0
-pulseRing.ZIndex = 111
-pulseRing.Parent = screenGui
-
-local ringCorner = Instance.new("UICorner")
-ringCorner.CornerRadius = UDim.new(1, 0)
-ringCorner.Parent = pulseRing
-
-local ringStroke = Instance.new("UIStroke")
-ringStroke.Color = Color3.fromRGB(255, 220, 120)
-ringStroke.Thickness = 2
-ringStroke.Transparency = 1
-ringStroke.Parent = pulseRing
-
-local load2Active = true
-task.spawn(function()
-	while load2Active and screenGui and screenGui.Parent do
-		task.wait(0.18)
-		if not load2Active then break end
+local function playSound(soundObj)
+	if soundObj then
 		pcall(function()
-			local mote = Instance.new("Frame")
-			local sz = math.random(3, 6)
-			mote.Size = UDim2.new(0, sz, 0, sz)
-			mote.Position = UDim2.new(math.random(15, 85) / 100, 0, 0.92, 0)
-			mote.AnchorPoint = Vector2.new(0.5, 0.5)
-			mote.BackgroundColor3 = (math.random(1, 2) == 1) and Color3.fromRGB(255, 215, 110) or Color3.fromRGB(220, 225, 235)
-			mote.BackgroundTransparency = 0.25
-			mote.BorderSizePixel = 0
-			mote.ZIndex = 109
-			mote.Parent = screenGui
-
-			local moteCorner = Instance.new("UICorner")
-			moteCorner.CornerRadius = UDim.new(1, 0)
-			moteCorner.Parent = mote
-
-			local moteTween = TweenService:Create(mote, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-				Position = UDim2.new(mote.Position.X.Scale + (math.random(-6, 6) / 100), 0, 0.22, 0),
-				BackgroundTransparency = 1
-			})
-			moteTween:Play()
-			moteTween.Completed:Connect(function()
-				mote:Destroy()
-			end)
+			soundObj:Stop()
+			soundObj:Play()
 		end)
 	end
-end)
+end
 
-local starFloatTween = nil
-task.spawn(function()
-	local fallSpinConn
-	fallSpinConn = RunService.RenderStepped:Connect(function(dt)
-		if star and star.Parent then
-			star.Rotation = (star.Rotation + (dt * 75)) % 360
-		elseif fallSpinConn then
-			fallSpinConn:Disconnect()
+-- ==========================================
+-- BLUR EFFECT FOR CLOSE WARNING
+-- ==========================================
+local CloseBlur = Instance.new("BlurEffect")
+CloseBlur.Name = "SparkleCloseBlur"
+CloseBlur.Size = 0
+CloseBlur.Enabled = false
+CloseBlur.Parent = Lighting
+
+-- ==========================================
+-- FULLSCREEN LOADING BACKDROP (Active = false so screen stays moveable)
+-- ==========================================
+local LoadingBackdrop = Instance.new("Frame")
+LoadingBackdrop.Name = "LoadingBackdrop"
+LoadingBackdrop.Size = UDim2.new(1, 0, 1, 0)
+LoadingBackdrop.Position = UDim2.new(0, 0, 0, 0)
+LoadingBackdrop.BackgroundColor3 = Color3.fromRGB(6, 6, 9)
+LoadingBackdrop.BackgroundTransparency = 0.25
+LoadingBackdrop.BorderSizePixel = 0
+LoadingBackdrop.Active = false
+LoadingBackdrop.ZIndex = 18
+LoadingBackdrop.Parent = ScreenGui
+
+local FullscreenDots = {}
+for i = 1, 28 do
+	local dSize = (i % 3) + 2
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.new(0, dSize, 0, dSize)
+	dot.Position = UDim2.new(((i * 0.037) % 0.96) + 0.02, 0, math.random(5, 100) / 100, 0)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.BackgroundColor3 = WHITE_COLOR
+	dot.BackgroundTransparency = 0.35
+	dot.BorderSizePixel = 0
+	dot.Active = false
+	dot.ZIndex = 19
+	dot.Parent = LoadingBackdrop
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = dot
+
+	table.insert(FullscreenDots, {
+		frame = dot,
+		x = dot.Position.X.Scale,
+		y = dot.Position.Y.Scale,
+		speed = 0.08 + (i % 5) * 0.025,
+		sway = ((i % 2 == 0) and 1 or -1) * 0.015,
+		baseAlpha = 0.2 + (i % 4) * 0.14
+	})
+end
+
+-- ==========================================
+-- 1. LOADING GUI CARD
+-- ==========================================
+local LOADING_WIDTH = 286
+local LOADING_HEIGHT = 148
+
+local LoadingFrame = Instance.new("Frame")
+LoadingFrame.Name = "LoadingFrame"
+LoadingFrame.Size = UDim2.new(0, 0, 0, 0)
+LoadingFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+LoadingFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+LoadingFrame.BackgroundColor3 = Color3.fromRGB(9, 9, 12)
+LoadingFrame.BackgroundTransparency = 0
+LoadingFrame.BorderSizePixel = 0
+LoadingFrame.ClipsDescendants = true
+LoadingFrame.Active = false
+LoadingFrame.ZIndex = 22
+LoadingFrame.Parent = ScreenGui
+
+local LoadCorner = Instance.new("UICorner")
+LoadCorner.CornerRadius = UDim.new(0, 16)
+LoadCorner.Parent = LoadingFrame
+
+local LoadStroke = Instance.new("UIStroke")
+LoadStroke.Thickness = 2
+LoadStroke.Color = Color3.fromRGB(235, 238, 246)
+LoadStroke.Transparency = 0.15
+LoadStroke.Parent = LoadingFrame
+
+local LoadShimmerGrad = Instance.new("UIGradient")
+LoadShimmerGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, Color3.fromRGB(80, 82, 92)),
+	ColorSequenceKeypoint.new(0.5, WHITE_COLOR),
+	ColorSequenceKeypoint.new(1.0, Color3.fromRGB(80, 82, 92))
+})
+LoadShimmerGrad.Parent = LoadStroke
+
+local OrbitRing = Instance.new("Frame")
+OrbitRing.Name = "OrbitRing"
+OrbitRing.Size = UDim2.new(0, 42, 0, 42)
+OrbitRing.Position = UDim2.new(0.5, 0, 0.36, 0)
+OrbitRing.AnchorPoint = Vector2.new(0.5, 0.5)
+OrbitRing.BackgroundTransparency = 1
+OrbitRing.Active = false
+OrbitRing.ZIndex = 23
+OrbitRing.Parent = LoadingFrame
+
+local OrbitCorner = Instance.new("UICorner")
+OrbitCorner.CornerRadius = UDim.new(1, 0)
+OrbitCorner.Parent = OrbitRing
+
+local OrbitStroke = Instance.new("UIStroke")
+OrbitStroke.Thickness = 2.5
+OrbitStroke.Color = WHITE_COLOR
+OrbitStroke.Parent = OrbitRing
+
+local OrbitGrad = Instance.new("UIGradient")
+OrbitGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, WHITE_COLOR),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(165, 170, 185)),
+	ColorSequenceKeypoint.new(1.0, Color3.fromRGB(45, 45, 52))
+})
+OrbitGrad.Parent = OrbitStroke
+
+local OrbitNode = Instance.new("Frame")
+OrbitNode.Name = "OrbitNode"
+OrbitNode.Size = UDim2.new(0, 6, 0, 6)
+OrbitNode.Position = UDim2.new(0.5, 0, 0, -2)
+OrbitNode.AnchorPoint = Vector2.new(0.5, 0.5)
+OrbitNode.BackgroundColor3 = WHITE_COLOR
+OrbitNode.BorderSizePixel = 0
+OrbitNode.Active = false
+OrbitNode.ZIndex = 24
+OrbitNode.Parent = OrbitRing
+
+local OrbitNodeCorner = Instance.new("UICorner")
+OrbitNodeCorner.CornerRadius = UDim.new(1, 0)
+OrbitNodeCorner.Parent = OrbitNode
+
+local LoadLabel = Instance.new("TextLabel")
+LoadLabel.Size = UDim2.new(0.92, 0, 0, 26)
+LoadLabel.Position = UDim2.new(0.5, 0, 0.75, 0)
+LoadLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+LoadLabel.BackgroundTransparency = 1
+LoadLabel.Text = "Loading Script... 0%"
+LoadLabel.TextColor3 = Color3.fromRGB(238, 240, 248)
+LoadLabel.Font = Enum.Font.GothamMedium
+LoadLabel.TextSize = 13
+LoadLabel.ZIndex = 23
+LoadLabel.Parent = LoadingFrame
+
+-- ==========================================
+-- 2. FEATHERED BLACK SHADOW + MAIN FRAME
+-- ==========================================
+local FRAME_WIDTH = 344
+local FRAME_HEIGHT = 374
+
+local ShadowImage = Instance.new("ImageLabel")
+ShadowImage.Name = "FeatheredBlackShadow"
+ShadowImage.Size = UDim2.new(0, FRAME_WIDTH + 54, 0, FRAME_HEIGHT + 58)
+ShadowImage.Position = UDim2.new(0.5, 0, 0.5, 12)
+ShadowImage.AnchorPoint = Vector2.new(0.5, 0.5)
+ShadowImage.BackgroundTransparency = 1
+ShadowImage.Image = "rbxassetid://6014261993"
+ShadowImage.ImageColor3 = Color3.fromRGB(0, 0, 0)
+ShadowImage.ImageTransparency = 1
+ShadowImage.ScaleType = Enum.ScaleType.Slice
+ShadowImage.SliceCenter = Rect.new(49, 49, 450, 450)
+ShadowImage.Active = false
+ShadowImage.Visible = false
+ShadowImage.ZIndex = 4
+ShadowImage.Parent = ScreenGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, FRAME_WIDTH, 0, FRAME_HEIGHT)
+MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 14)
+MainFrame.BackgroundTransparency = 1
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Active = true
+MainFrame.Visible = false
+MainFrame.ZIndex = 5
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 14)
+MainCorner.Parent = MainFrame
+
+local FrameStroke = Instance.new("UIStroke")
+FrameStroke.Name = "SilverGrayOutline"
+FrameStroke.Thickness = 2.5
+FrameStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+FrameStroke.Color = WHITE_COLOR
+FrameStroke.Transparency = 1
+FrameStroke.Parent = MainFrame
+
+local FrameStrokeGrad = Instance.new("UIGradient")
+FrameStrokeGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, Color3.fromRGB(65, 65, 72)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(240, 242, 248)),
+	ColorSequenceKeypoint.new(0.65, Color3.fromRGB(105, 105, 115)),
+	ColorSequenceKeypoint.new(1.0, Color3.fromRGB(65, 65, 72))
+})
+FrameStrokeGrad.Parent = FrameStroke
+
+local SparkleContainer = Instance.new("Frame")
+SparkleContainer.Name = "SparkleContainer"
+SparkleContainer.Size = UDim2.new(1, 0, 1, 0)
+SparkleContainer.BackgroundTransparency = 1
+SparkleContainer.Active = false
+SparkleContainer.ZIndex = 6
+SparkleContainer.Parent = MainFrame
+
+local sparklePool = {}
+for i = 1, 14 do
+	local sz = (i % 3) + 2
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.new(0, sz, 0, sz)
+	dot.Position = UDim2.new((i * 0.07) % 0.9 + 0.05, 0, 1.05, 0)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.BackgroundColor3 = WHITE_COLOR
+	dot.BackgroundTransparency = 1
+	dot.BorderSizePixel = 0
+	dot.Active = false
+	dot.ZIndex = 6
+	dot.Parent = SparkleContainer
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = dot
+
+	table.insert(sparklePool, {
+		frame = dot,
+		x = 0.5,
+		y = 1.05,
+		endY = -0.1,
+		drift = 0,
+		speed = 0.25,
+		alpha = 0.25
+	})
+end
+
+local function resetSparkle(item)
+	item.x = math.random(6, 94) / 100
+	item.y = math.random(88, 104) / 100
+	item.endY = math.random(-12, 35) / 100
+	item.drift = (math.random(-10, 10) / 100)
+	item.speed = math.random(18, 32) / 100
+	item.alpha = math.random(15, 40) / 100
+	item.frame.Position = UDim2.new(item.x, 0, item.y, 0)
+	item.frame.BackgroundTransparency = item.alpha
+end
+
+-- ==========================================
+-- 3. CONTROLS (Inset StatusLabel Below Top-Right "x", Circle Avatar)
+-- ==========================================
+local CloseTinyButton = Instance.new("TextButton")
+CloseTinyButton.Name = "CloseTinyButton"
+CloseTinyButton.Size = UDim2.new(0, 18, 0, 18)
+CloseTinyButton.Position = UDim2.new(1, -6, 0, 6)
+CloseTinyButton.AnchorPoint = Vector2.new(1, 0)
+CloseTinyButton.BackgroundColor3 = Color3.fromRGB(26, 26, 32)
+CloseTinyButton.BackgroundTransparency = 1
+CloseTinyButton.Text = "X"
+CloseTinyButton.TextColor3 = Color3.fromRGB(220, 222, 230)
+CloseTinyButton.TextTransparency = 1
+CloseTinyButton.Font = Enum.Font.GothamBold
+CloseTinyButton.TextSize = 11
+CloseTinyButton.ZIndex = 10
+CloseTinyButton.Parent = MainFrame
+
+local TinyCorner = Instance.new("UICorner")
+TinyCorner.CornerRadius = UDim.new(1, 0)
+TinyCorner.Parent = CloseTinyButton
+
+local TinyStroke = Instance.new("UIStroke")
+TinyStroke.Thickness = 1.2
+TinyStroke.Color = Color3.fromRGB(175, 178, 188)
+TinyStroke.Transparency = 1
+TinyStroke.Parent = CloseTinyButton
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Name = "StatusLabel"
+StatusLabel.Size = UDim2.new(1, -24, 0, 42)
+StatusLabel.Position = UDim2.new(0.5, 0, 0, 28)
+StatusLabel.AnchorPoint = Vector2.new(0.5, 0)
+StatusLabel.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = ORIGINAL_STATUS
+StatusLabel.TextColor3 = WHITE_COLOR
+StatusLabel.TextTransparency = 1
+StatusLabel.TextWrapped = true
+StatusLabel.Font = Enum.Font.GothamMedium
+StatusLabel.TextSize = 13
+StatusLabel.ZIndex = 8
+StatusLabel.Parent = MainFrame
+
+local StatusCorner = Instance.new("UICorner")
+StatusCorner.CornerRadius = UDim.new(0, 8)
+StatusCorner.Parent = StatusLabel
+
+local TargetTextBox = Instance.new("TextBox")
+TargetTextBox.Name = "TargetInput"
+TargetTextBox.Size = UDim2.new(1, -24, 0, 40)
+TargetTextBox.Position = UDim2.new(0.5, 0, 0, 78)
+TargetTextBox.AnchorPoint = Vector2.new(0.5, 0)
+TargetTextBox.BackgroundColor3 = Color3.fromRGB(22, 22, 27)
+TargetTextBox.BackgroundTransparency = 1
+TargetTextBox.Text = ""
+TargetTextBox.PlaceholderText = "Enter Username OR UserID!"
+TargetTextBox.PlaceholderColor3 = Color3.fromRGB(130, 132, 142)
+TargetTextBox.TextColor3 = WHITE_COLOR
+TargetTextBox.TextTransparency = 1
+TargetTextBox.Font = Enum.Font.GothamMedium
+TargetTextBox.TextSize = 14
+TargetTextBox.ClearTextOnFocus = false
+TargetTextBox.ZIndex = 8
+TargetTextBox.Parent = MainFrame
+
+local BoxCorner = Instance.new("UICorner")
+BoxCorner.CornerRadius = UDim.new(0, 8)
+BoxCorner.Parent = TargetTextBox
+
+local BoxStroke = Instance.new("UIStroke")
+BoxStroke.Thickness = 1.2
+BoxStroke.Color = Color3.fromRGB(140, 142, 152)
+BoxStroke.Transparency = 1
+BoxStroke.Parent = TargetTextBox
+
+local JOIN_W, JOIN_H = FRAME_WIDTH - 24, 48
+local JOIN_Y = 128
+
+local JoinPlayerButton = Instance.new("TextButton")
+JoinPlayerButton.Name = "JoinPlayerButton"
+JoinPlayerButton.Size = UDim2.new(0, JOIN_W, 0, JOIN_H)
+JoinPlayerButton.Position = UDim2.new(0.5, 0, 0, JOIN_Y)
+JoinPlayerButton.AnchorPoint = Vector2.new(0.5, 0)
+JoinPlayerButton.BackgroundColor3 = WHITE_COLOR
+JoinPlayerButton.BackgroundTransparency = 1
+JoinPlayerButton.Text = "Join Player"
+JoinPlayerButton.TextColor3 = Color3.fromRGB(15, 15, 18)
+JoinPlayerButton.TextTransparency = 1
+JoinPlayerButton.Font = Enum.Font.GothamBold
+JoinPlayerButton.TextSize = 15
+JoinPlayerButton.ZIndex = 8
+JoinPlayerButton.Parent = MainFrame
+
+local JoinCorner = Instance.new("UICorner")
+JoinCorner.CornerRadius = UDim.new(0, 9)
+JoinCorner.Parent = JoinPlayerButton
+
+local JoinStroke = Instance.new("UIStroke")
+JoinStroke.Thickness = 1.8
+JoinStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+JoinStroke.Color = WHITE_COLOR
+JoinStroke.Transparency = 1
+JoinStroke.Parent = JoinPlayerButton
+
+local JoinGradient = Instance.new("UIGradient")
+JoinGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.0, WHITE_COLOR),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(130, 132, 140)),
+	ColorSequenceKeypoint.new(1.0, WHITE_COLOR)
+})
+JoinGradient.Parent = JoinPlayerButton
+
+local CHECK_W, CHECK_H = FRAME_WIDTH - 24, 48
+local CHECK_Y = 186
+
+local CheckGameButton = Instance.new("TextButton")
+CheckGameButton.Name = "CheckGameButton"
+CheckGameButton.Size = UDim2.new(0, CHECK_W, 0, CHECK_H)
+CheckGameButton.Position = UDim2.new(0.5, 0, 0, CHECK_Y)
+CheckGameButton.AnchorPoint = Vector2.new(0.5, 0)
+CheckGameButton.BackgroundColor3 = Color3.fromRGB(24, 24, 29)
+CheckGameButton.BackgroundTransparency = 1
+CheckGameButton.Text = "Check Playing Game"
+CheckGameButton.TextColor3 = WHITE_COLOR
+CheckGameButton.TextTransparency = 1
+CheckGameButton.Font = Enum.Font.GothamBold
+CheckGameButton.TextSize = 15
+CheckGameButton.ZIndex = 8
+CheckGameButton.Parent = MainFrame
+
+local CheckCorner = Instance.new("UICorner")
+CheckCorner.CornerRadius = UDim.new(0, 9)
+CheckCorner.Parent = CheckGameButton
+
+local CheckStroke = Instance.new("UIStroke")
+CheckStroke.Thickness = 1.8
+CheckStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+CheckStroke.Color = WHITE_COLOR
+CheckStroke.Transparency = 1
+CheckStroke.Parent = CheckGameButton
+
+-- Equal square dimensions (76x76) + UDim.new(1, 0) for a true circle
+local AvatarImage = Instance.new("ImageLabel")
+AvatarImage.Name = "PlayerHeadshot"
+AvatarImage.Size = UDim2.new(0, 76, 0, 76)
+AvatarImage.Position = UDim2.new(0.5, 0, 0, 244)
+AvatarImage.AnchorPoint = Vector2.new(0.5, 0)
+AvatarImage.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+AvatarImage.BackgroundTransparency = 1
+AvatarImage.Image = FALLBACK_IMAGE
+AvatarImage.ImageTransparency = 1
+AvatarImage.BorderSizePixel = 0
+AvatarImage.Active = false
+AvatarImage.ZIndex = 8
+AvatarImage.Parent = MainFrame
+
+local AvatarCorner = Instance.new("UICorner")
+AvatarCorner.CornerRadius = UDim.new(1, 0)
+AvatarCorner.Parent = AvatarImage
+
+local AvatarStroke = Instance.new("UIStroke")
+AvatarStroke.Thickness = 1.5
+AvatarStroke.Color = Color3.fromRGB(185, 188, 198)
+AvatarStroke.Transparency = 1
+AvatarStroke.Parent = AvatarImage
+
+local CreditLabel = Instance.new("TextLabel")
+CreditLabel.Name = "CreditLabel"
+CreditLabel.Size = UDim2.new(1, -24, 0, 16)
+CreditLabel.Position = UDim2.new(0.5, 0, 1, -8)
+CreditLabel.AnchorPoint = Vector2.new(0.5, 1)
+CreditLabel.BackgroundTransparency = 1
+CreditLabel.Text = "Made by Avex's Creator • Premium Script"
+CreditLabel.TextColor3 = Color3.fromRGB(135, 138, 148)
+CreditLabel.TextTransparency = 1
+CreditLabel.Font = Enum.Font.Gotham
+CreditLabel.TextSize = 10
+CreditLabel.ZIndex = 8
+CreditLabel.Parent = MainFrame
+
+-- ==========================================
+-- 4. DARK BLACK-BLURRY BACKDROP + WARNING POPUP
+-- ==========================================
+local WarningBackdrop = Instance.new("Frame")
+WarningBackdrop.Name = "WarningBackdrop"
+WarningBackdrop.Size = UDim2.new(1, 0, 1, 0)
+WarningBackdrop.Position = UDim2.new(0, 0, 0, 0)
+WarningBackdrop.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+WarningBackdrop.BackgroundTransparency = 1
+WarningBackdrop.BorderSizePixel = 0
+WarningBackdrop.Active = true
+WarningBackdrop.Visible = false
+WarningBackdrop.ZIndex = 30
+WarningBackdrop.Parent = ScreenGui
+
+local WARN_W, WARN_H = 260, 152
+
+local WarningFrame = Instance.new("Frame")
+WarningFrame.Name = "WarningFrame"
+WarningFrame.Size = UDim2.new(0, 0, 0, 0)
+WarningFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+WarningFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+WarningFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
+WarningFrame.BackgroundTransparency = 1
+WarningFrame.BorderSizePixel = 0
+WarningFrame.ClipsDescendants = true
+WarningFrame.ZIndex = 31
+WarningFrame.Parent = WarningBackdrop
+
+local WarnCorner = Instance.new("UICorner")
+WarnCorner.CornerRadius = UDim.new(0, 12)
+WarnCorner.Parent = WarningFrame
+
+local WarnStroke = Instance.new("UIStroke")
+WarnStroke.Thickness = 2
+WarnStroke.Color = Color3.fromRGB(220, 222, 230)
+WarnStroke.Transparency = 1
+WarnStroke.Parent = WarningFrame
+
+local WarningIcon = Instance.new("TextLabel")
+WarningIcon.Name = "WarningIcon"
+WarningIcon.Size = UDim2.new(1, 0, 0, 32)
+WarningIcon.Position = UDim2.new(0.5, 0, 0, 10)
+WarningIcon.AnchorPoint = Vector2.new(0.5, 0)
+WarningIcon.BackgroundTransparency = 1
+WarningIcon.Text = "⚠"
+WarningIcon.TextColor3 = Color3.fromRGB(255, 195, 65)
+WarningIcon.TextTransparency = 1
+WarningIcon.Font = Enum.Font.GothamBold
+WarningIcon.TextSize = 24
+WarningIcon.ZIndex = 32
+WarningIcon.Parent = WarningFrame
+
+local WarningText = Instance.new("TextLabel")
+WarningText.Name = "WarningText"
+WarningText.Size = UDim2.new(1, -20, 0, 34)
+WarningText.Position = UDim2.new(0.5, 0, 0, 44)
+WarningText.AnchorPoint = Vector2.new(0.5, 0)
+WarningText.BackgroundTransparency = 1
+WarningText.Text = "Are you sure want to Close this GUI?"
+WarningText.TextColor3 = WHITE_COLOR
+WarningText.TextTransparency = 1
+WarningText.Font = Enum.Font.GothamMedium
+WarningText.TextSize = 14
+WarningText.ZIndex = 32
+WarningText.Parent = WarningFrame
+
+local YesButton = Instance.new("TextButton")
+YesButton.Name = "YesButton"
+YesButton.Size = UDim2.new(0, 104, 0, 36)
+YesButton.Position = UDim2.new(0.5, -58, 1, -16)
+YesButton.AnchorPoint = Vector2.new(0.5, 1)
+YesButton.BackgroundColor3 = Color3.fromRGB(210, 65, 65)
+YesButton.BackgroundTransparency = 1
+YesButton.Text = "Yes"
+YesButton.TextColor3 = WHITE_COLOR
+YesButton.TextTransparency = 1
+YesButton.Font = Enum.Font.GothamBold
+YesButton.TextSize = 13
+YesButton.ZIndex = 32
+YesButton.Parent = WarningFrame
+
+local YesCorner = Instance.new("UICorner")
+YesCorner.CornerRadius = UDim.new(0, 8)
+YesCorner.Parent = YesButton
+
+local NoButton = Instance.new("TextButton")
+NoButton.Name = "NoButton"
+NoButton.Size = UDim2.new(0, 104, 0, 36)
+NoButton.Position = UDim2.new(0.5, 58, 1, -16)
+NoButton.AnchorPoint = Vector2.new(0.5, 1)
+NoButton.BackgroundColor3 = Color3.fromRGB(36, 36, 42)
+NoButton.BackgroundTransparency = 1
+NoButton.Text = "No"
+NoButton.TextColor3 = WHITE_COLOR
+NoButton.TextTransparency = 1
+NoButton.Font = Enum.Font.GothamBold
+NoButton.TextSize = 13
+NoButton.ZIndex = 32
+NoButton.Parent = WarningFrame
+
+local NoCorner = Instance.new("UICorner")
+NoCorner.CornerRadius = UDim.new(0, 8)
+NoCorner.Parent = NoButton
+
+-- ==========================================
+-- HELPERS: SQUISH, SOUNDS, STATUS, HEADSHOT & WARNING
+-- ==========================================
+local function playSquish(btn, baseW, baseH, baseY, offsetX)
+	local ox = offsetX or 0
+	local squishTween = TweenService:Create(
+		btn,
+		TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{
+			Size = UDim2.new(0, baseW * 0.95, 0, baseH * 0.86),
+			Position = UDim2.new(0.5, ox, 0, baseY + (baseH * 0.07))
+		}
+	)
+	local reboundTween = TweenService:Create(
+		btn,
+		TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{
+			Size = UDim2.new(0, baseW, 0, baseH),
+			Position = UDim2.new(0.5, ox, 0, baseY)
+		}
+	)
+	squishTween:Play()
+	squishTween.Completed:Connect(function()
+		if btn and btn.Parent then
+			reboundTween:Play()
 		end
 	end)
+end
 
-	local fallTween = TweenService:Create(star, TweenInfo.new(4.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-		Position = UDim2.new(0.5, 0, 0.42, 0)
-	})
-	fallTween:Play()
-	fallTween.Completed:Wait()
+local isBusy = false
+local actionToken = 0
+local resetThread = nil
+local warningOpen = false
+local lastHeadshotKey = nil
 
-	if fallSpinConn then fallSpinConn:Disconnect() end
-	if not (star and star.Parent) then return end
-	star.Rotation = 0
+local function cancelResetTimer()
+	if resetThread then
+		task.cancel(resetThread)
+		resetThread = nil
+	end
+end
 
-	ringStroke.Transparency = 0.15
-	TweenService:Create(pulseRing, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 120, 0, 120)
-	}):Play()
-	TweenService:Create(ringStroke, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Transparency = 1
-	}):Play()
+local function setStatus(text, color, withNotify, revertAfterSec)
+	cancelResetTimer()
+	StatusLabel.Text = text
+	StatusLabel.TextColor3 = color or WHITE_COLOR
+	if withNotify then
+		playSound(NotifySound)
+	end
+	if revertAfterSec and revertAfterSec > 0 then
+		resetThread = task.delay(revertAfterSec, function()
+			if ScreenGui and ScreenGui.Parent then
+				StatusLabel.Text = ORIGINAL_STATUS
+				StatusLabel.TextColor3 = WHITE_COLOR
+			end
+		end)
+	end
+end
 
-	local bounceTween = TweenService:Create(star, TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0.5, 0, 0.40, 0),
-		Rotation = 0
-	})
-	bounceTween:Play()
-	bounceTween.Completed:Wait()
-	if not (star and star.Parent) then return end
-	star.Rotation = 0
+local function updateHeadshot(userId)
+	local key = userId and ("uid:" .. tostring(userId)) or "fallback"
+	if key == lastHeadshotKey then return end
+	lastHeadshotKey = key
 
-	for i = 1, 14 do
-		task.spawn(function()
-			local dotSparkle = Instance.new("Frame")
-			local dotSz = math.random(5, 9)
-			dotSparkle.Size = UDim2.fromOffset(dotSz, dotSz)
-			dotSparkle.Position = UDim2.new(0.5, 0, 0.42, 0)
-			dotSparkle.AnchorPoint = Vector2.new(0.5, 0.5)
-			dotSparkle.BackgroundColor3 = Color3.fromRGB(255, 240, 55)
-			dotSparkle.BackgroundTransparency = 0
-			dotSparkle.BorderSizePixel = 0
-			dotSparkle.ZIndex = 113
-			dotSparkle.Parent = screenGui
-
-			local dotSparkleCorner = Instance.new("UICorner")
-			dotSparkleCorner.CornerRadius = UDim.new(1, 0)
-			dotSparkleCorner.Parent = dotSparkle
-
-			local dotStroke = Instance.new("UIStroke")
-			dotStroke.Color = Color3.fromRGB(255, 250, 160)
-			dotStroke.Thickness = 1
-			dotStroke.Transparency = 0.25
-			dotStroke.Parent = dotSparkle
-
-			local angle = math.rad(i * (360 / 14))
-			local distance = math.random(55, 115)
-			local targetX = 0.5 + math.cos(angle) * (distance / 400)
-			local targetY = 0.42 + math.sin(angle) * (distance / 400)
-
-			local sparkTween = TweenService:Create(dotSparkle, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(targetX, 0, targetY, 0),
-				Size = UDim2.fromOffset(2, 2),
-				BackgroundTransparency = 1
-			})
-			TweenService:Create(dotStroke, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Transparency = 1
+	if not userId then
+		if AvatarImage and AvatarImage.Parent then
+			AvatarImage.Image = FALLBACK_IMAGE
+			TweenService:Create(AvatarImage, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				ImageTransparency = 0
 			}):Play()
-			sparkTween:Play()
-			sparkTween.Completed:Wait()
-			dotSparkle:Destroy()
-		end)
-	end
-
-	starFloatTween = TweenService:Create(star, TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-		Position = UDim2.new(0.5, 0, 0.388, 0),
-		Rotation = 0
-	})
-	starFloatTween:Play()
-end)
-
-TweenService:Create(load2Text, TweenInfo.new(0.95, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-	Position = UDim2.new(0.5, 0, 0.5, 0),
-	TextTransparency = 0
-}):Play()
-TweenService:Create(load2Subtitle, TweenInfo.new(1.1, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-	TextTransparency = 0.1
-}):Play()
-TweenService:Create(load2TextStroke, TweenInfo.new(0.95, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-	Transparency = 0.2
-}):Play()
-
-task.wait(5.1)
-load2Active = false
-
-if starFloatTween then
-	starFloatTween:Cancel()
-end
-if star and star.Parent then
-	TweenService:Create(star, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-		TextTransparency = 1,
-		TextSize = 8,
-		Position = UDim2.new(0.5, 0, 0.35, 0)
-	}):Play()
-end
-
-TweenService:Create(load2Text, TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-	Position = UDim2.new(1.6, 0, 0.5, 0),
-	TextTransparency = 1
-}):Play()
-TweenService:Create(load2Subtitle, TweenInfo.new(0.45, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-	TextTransparency = 1
-}):Play()
-TweenService:Create(load2TextStroke, TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-	Transparency = 1
-}):Play()
-
-TweenService:Create(blurEffect, TweenInfo.new(0.6), { Size = 0 }):Play()
-
-task.wait(0.6)
-if star then star:Destroy() end
-if pulseRing then pulseRing:Destroy() end
-load2Text:Destroy()
-load2Subtitle:Destroy()
-blurEffect:Destroy()
-
--- -------------------------------------------------------------
--- 3. MAIN FRAME (450x455) & VISIBLE SHADOWS
--- -------------------------------------------------------------
-local outerShadow = Instance.new("ImageLabel")
-outerShadow.Name = "OuterShadow"
-outerShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-outerShadow.Position = UDim2.new(0.5, 0, 0.5, 4)
-outerShadow.Size = UDim2.new(0, 505, 0, 510)
-outerShadow.BackgroundTransparency = 1
-outerShadow.ZIndex = 1
-outerShadow.Image = "rbxassetid://6014261993"
-outerShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
-outerShadow.ImageTransparency = 1
-outerShadow.ScaleType = Enum.ScaleType.Slice
-outerShadow.SliceCenter = Rect.new(49, 49, 450, 450)
-outerShadow.Parent = screenGui
-
-local innerShadow = Instance.new("ImageLabel")
-innerShadow.Name = "InnerShadow"
-innerShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-innerShadow.Position = UDim2.new(0.5, 0, 0.5, 2)
-innerShadow.Size = UDim2.new(0, 474, 0, 479)
-innerShadow.BackgroundTransparency = 1
-innerShadow.ZIndex = 1
-innerShadow.Image = "rbxassetid://6014261993"
-innerShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
-innerShadow.ImageTransparency = 1
-innerShadow.ScaleType = Enum.ScaleType.Slice
-innerShadow.SliceCenter = Rect.new(49, 49, 450, 450)
-innerShadow.Parent = screenGui
-
-local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 450, 0, 455)
-mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-mainFrame.BackgroundTransparency = 1
-mainFrame.BorderSizePixel = 0
-mainFrame.ClipsDescendants = true
-mainFrame.ZIndex = 3
-mainFrame.Parent = screenGui
-
-local mainCorner = Instance.new("UICorner")
-mainCorner.CornerRadius = UDim.new(0, 12)
-mainCorner.Parent = mainFrame
-
-local mainStroke = Instance.new("UIStroke")
-mainStroke.Color = Color3.fromRGB(255, 255, 255)
-mainStroke.Thickness = 1.2
-mainStroke.Transparency = 1
-mainStroke.Parent = mainFrame
-
-local mainStrokeGradient = Instance.new("UIGradient")
-mainStrokeGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(50, 50, 50)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-})
-mainStrokeGradient.Parent = mainStroke
-
-local mainFrameBgGradient = Instance.new("UIGradient")
-mainFrameBgGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 20, 28)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 12, 16))
-})
-mainFrameBgGradient.Rotation = 90
-mainFrameBgGradient.Parent = mainFrame
-
-local dotsContainer = Instance.new("Folder")
-dotsContainer.Name = "FloatingDotsContainer"
-dotsContainer.Parent = mainFrame
-
-task.spawn(function()
-	while mainFrame and mainFrame.Parent do
-		task.wait(0.18)
-		if not (mainFrame and mainFrame.Parent) then break end
-		pcall(function()
-			local dot = Instance.new("Frame")
-			local dotSize = math.random(2, 5)
-			dot.Size = UDim2.new(0, dotSize, 0, dotSize)
-			dot.Position = UDim2.new(math.random(2, 98) / 100, 0, 1.1, 0)
-			dot.AnchorPoint = Vector2.new(0.5, 0.5)
-			dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			dot.BackgroundTransparency = math.random(35, 70) / 100
-			dot.BorderSizePixel = 0
-			dot.ZIndex = 3
-			dot.Parent = dotsContainer
-
-			local dotCorner = Instance.new("UICorner")
-			dotCorner.CornerRadius = UDim.new(1, 0)
-			dotCorner.Parent = dot
-
-			local driftX = math.random(-25, 25)
-			local upwardTween = TweenService:Create(dot, TweenInfo.new(math.random(15, 25) / 10, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
-				Position = UDim2.new(dot.Position.X.Scale, driftX, -0.1, 0),
-				BackgroundTransparency = 1
-			})
-			upwardTween:Play()
-			upwardTween.Completed:Connect(function()
-				dot:Destroy()
-			end)
-		end)
-	end
-end)
-
-local slowFadeInfo = TweenInfo.new(1.0, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-
-TweenService:Create(mainFrame, slowFadeInfo, { BackgroundTransparency = 0 }):Play()
-TweenService:Create(mainStroke, slowFadeInfo, { Transparency = 0 }):Play()
-TweenService:Create(innerShadow, slowFadeInfo, { ImageTransparency = 0.25 }):Play()
-TweenService:Create(outerShadow, slowFadeInfo, { ImageTransparency = 0.45 }):Play()
-
--- Title Bar
-local titleBar = Instance.new("Frame")
-titleBar.Size = UDim2.new(1, 0, 0, 35)
-titleBar.Position = UDim2.new(0, 0, 0, 0)
-titleBar.BackgroundColor3 = Color3.fromRGB(14, 14, 17)
-titleBar.BorderSizePixel = 0
-titleBar.ZIndex = 4
-titleBar.Parent = mainFrame
-
-local titleBarCorner = Instance.new("UICorner")
-titleBarCorner.CornerRadius = UDim.new(0, 12)
-titleBarCorner.Parent = titleBar
-
-local titleBarSquareCover = Instance.new("Frame")
-titleBarSquareCover.Name = "SquareCover"
-titleBarSquareCover.Size = UDim2.new(1, 0, 0, 10)
-titleBarSquareCover.Position = UDim2.new(0, 0, 1, -10)
-titleBarSquareCover.BackgroundColor3 = Color3.fromRGB(14, 14, 17)
-titleBarSquareCover.BorderSizePixel = 0
-titleBarSquareCover.ZIndex = 4
-titleBarSquareCover.Parent = titleBar
-
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(1, -100, 1, 0)
-titleLabel.Position = UDim2.new(0, 12, 0, 0)
-titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "Avex's Roblox Identify User Script"
-titleLabel.TextColor3 = Color3.fromRGB(220, 220, 230)
-titleLabel.Font = Enum.Font.GothamBold
-titleLabel.TextSize = 13
-titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-titleLabel.ZIndex = 4
-titleLabel.Parent = titleBar
-
-local helpBtn = Instance.new("TextButton")
-helpBtn.Size = UDim2.new(0, 30, 1, 0)
-helpBtn.Position = UDim2.new(1, -95, 0, 0)
-helpBtn.BackgroundTransparency = 1
-helpBtn.Text = "?"
-helpBtn.TextColor3 = Color3.fromRGB(180, 210, 255)
-helpBtn.Font = Enum.Font.GothamBold
-helpBtn.TextSize = 14
-helpBtn.ZIndex = 4
-helpBtn.Parent = titleBar
-
-local minimizeBtn = Instance.new("TextButton")
-minimizeBtn.Size = UDim2.new(0, 30, 1, 0)
-minimizeBtn.Position = UDim2.new(1, -65, 0, 0)
-minimizeBtn.BackgroundTransparency = 1
-minimizeBtn.Text = "-"
-minimizeBtn.TextColor3 = Color3.fromRGB(180, 180, 200)
-minimizeBtn.Font = Enum.Font.GothamBold
-minimizeBtn.TextSize = 16
-minimizeBtn.ZIndex = 4
-minimizeBtn.Parent = titleBar
-
-local mainCloseBtn = Instance.new("TextButton")
-mainCloseBtn.Size = UDim2.new(0, 35, 1, 0)
-mainCloseBtn.Position = UDim2.new(1, -35, 0, 0)
-mainCloseBtn.BackgroundTransparency = 1
-mainCloseBtn.Text = "X"
-mainCloseBtn.TextColor3 = Color3.fromRGB(220, 85, 85)
-mainCloseBtn.Font = Enum.Font.GothamBold
-mainCloseBtn.TextSize = 14
-mainCloseBtn.ZIndex = 4
-mainCloseBtn.Parent = titleBar
-
-mainCloseBtn.MouseEnter:Connect(function()
-	TweenService:Create(mainCloseBtn, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		TextColor3 = Color3.fromRGB(255, 115, 115),
-		TextSize = 16
-	}):Play()
-end)
-
-mainCloseBtn.MouseLeave:Connect(function()
-	TweenService:Create(mainCloseBtn, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		TextColor3 = Color3.fromRGB(220, 85, 85),
-		TextSize = 14
-	}):Play()
-end)
-
--- -------------------------------------------------------------
--- 4. HELP (?) FRAME POPUP WINDOW WITH SPRITE SHEET (NO UICORNER)
--- -------------------------------------------------------------
-local helpShadow = Instance.new("ImageLabel")
-helpShadow.Size = UDim2.new(0, 392, 0, 342)
-helpShadow.Position = UDim2.new(0.5, 0, 0.5, 4)
-helpShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-helpShadow.BackgroundTransparency = 1
-helpShadow.Visible = false
-helpShadow.Image = "rbxassetid://6014261993"
-helpShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
-helpShadow.ImageTransparency = 1
-helpShadow.ScaleType = Enum.ScaleType.Slice
-helpShadow.SliceCenter = Rect.new(49, 49, 450, 450)
-helpShadow.ZIndex = 29
-helpShadow.Parent = screenGui
-
-local helpFrame = Instance.new("Frame")
-helpFrame.Size = UDim2.new(0, 360, 0, 310)
-helpFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-helpFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-helpFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
-helpFrame.BorderSizePixel = 0
-helpFrame.Visible = false
-helpFrame.BackgroundTransparency = 1
-helpFrame.ZIndex = 30
-helpFrame.Parent = screenGui
-
-local helpCorner = Instance.new("UICorner")
-helpCorner.CornerRadius = UDim.new(0, 12)
-helpCorner.Parent = helpFrame
-
-local helpStroke = Instance.new("UIStroke")
-helpStroke.Color = Color3.fromRGB(255, 255, 255)
-helpStroke.Thickness = 1.5
-helpStroke.Transparency = 1
-helpStroke.Parent = helpFrame
-
-local helpTitle = Instance.new("TextLabel")
-helpTitle.Size = UDim2.new(1, -40, 0, 36)
-helpTitle.Position = UDim2.new(0, 16, 0, 10)
-helpTitle.BackgroundTransparency = 1
-helpTitle.Text = "HELP INFORMATION"
-helpTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-helpTitle.Font = Enum.Font.GothamBold
-helpTitle.TextSize = 15
-helpTitle.TextXAlignment = Enum.TextXAlignment.Left
-helpTitle.TextTransparency = 1
-helpTitle.ZIndex = 31
-helpTitle.Parent = helpFrame
-
-local helpDesc = Instance.new("TextLabel")
-helpDesc.Size = UDim2.new(1, -32, 0, 138)
-helpDesc.Position = UDim2.new(0, 16, 0, 48)
-helpDesc.BackgroundTransparency = 1
-helpDesc.Text = "Hi There are information You can help with.\n\n• When you Search the User That can be may mistakes and got glitches and errors!\n• You can join their Server by Clicking Join button (Only if their is online Playing and if their turned on their visibility from Settings!) \nWhen you encounter any glitches and errors You can contact us in Discord server https://discord.gg/5ND7Qgdrqa!"
-helpDesc.TextColor3 = Color3.fromRGB(180, 180, 195)
-helpDesc.Font = Enum.Font.Gotham
-helpDesc.TextSize = 11
-helpDesc.TextWrapped = true
-helpDesc.TextXAlignment = Enum.TextXAlignment.Left
-helpDesc.TextYAlignment = Enum.TextYAlignment.Top
-helpDesc.TextTransparency = 1
-helpDesc.ZIndex = 31
-helpDesc.Parent = helpFrame
-
-local helpGifContainer = Instance.new("Frame")
-helpGifContainer.Size = UDim2.fromOffset(56, 96)
-helpGifContainer.Position = UDim2.new(0.5, 0, 1, -12)
-helpGifContainer.AnchorPoint = Vector2.new(0.5, 1)
-helpGifContainer.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-helpGifContainer.BackgroundTransparency = 1
-helpGifContainer.ClipsDescendants = true
-helpGifContainer.BorderSizePixel = 0
-helpGifContainer.ZIndex = 32
-helpGifContainer.Parent = helpFrame
-
-local helpGifStroke = Instance.new("UIStroke")
-helpGifStroke.Color = Color3.fromRGB(200, 200, 220)
-helpGifStroke.Thickness = 1.3
-helpGifStroke.Transparency = 1
-helpGifStroke.Parent = helpGifContainer
-
-local helpGifSprite = Instance.new("ImageLabel")
-helpGifSprite.Size = UDim2.new(19, 0, 11, 0)
-helpGifSprite.Position = UDim2.new(0, 0, 0, 0)
-helpGifSprite.BackgroundTransparency = 1
-helpGifSprite.Image = "rbxassetid://77960559690436"
-helpGifSprite.ImageTransparency = 1
-helpGifSprite.ScaleType = Enum.ScaleType.Stretch
-helpGifSprite.ZIndex = 33
-helpGifSprite.Parent = helpGifContainer
-
-local spriteCols = 19
-local spriteRows = 11
-local totalSpriteFrames = 197
-local currentSpriteFrame = 0
-local spriteAccum = 0
-local spriteFps = 24
-
-RunService.RenderStepped:Connect(function(dt)
-	if helpFrame.Visible and helpGifSprite.Parent then
-		spriteAccum += dt
-		local frameStep = 1 / spriteFps
-		if spriteAccum >= frameStep then
-			spriteAccum -= frameStep
-			currentSpriteFrame = (currentSpriteFrame + 1) % totalSpriteFrames
-			local col = currentSpriteFrame % spriteCols
-			local row = math.floor(currentSpriteFrame / spriteCols)
-			helpGifSprite.Position = UDim2.new(-col, 0, -row, 0)
 		end
+		return
 	end
-end)
 
-local closeHelpBtn = Instance.new("TextButton")
-closeHelpBtn.Size = UDim2.new(0, 30, 0, 30)
-closeHelpBtn.Position = UDim2.new(1, -35, 0, 10)
-closeHelpBtn.BackgroundTransparency = 1
-closeHelpBtn.Text = "X"
-closeHelpBtn.TextColor3 = Color3.fromRGB(200, 80, 80)
-closeHelpBtn.Font = Enum.Font.GothamBold
-closeHelpBtn.TextSize = 14
-closeHelpBtn.TextTransparency = 1
-closeHelpBtn.ZIndex = 31
-closeHelpBtn.Parent = helpFrame
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if AvatarImage and AvatarImage.Parent and lastHeadshotKey == key then
+			if ok and content then
+				AvatarImage.Image = content
+			else
+				AvatarImage.Image = FALLBACK_IMAGE
+			end
+			TweenService:Create(AvatarImage, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				ImageTransparency = 0
+			}):Play()
+		end
+	end)
+end
 
-helpBtn.MouseButton1Click:Connect(function()
-	helpFrame.Visible = true
-	helpShadow.Visible = true
-	helpFrame.Size = UDim2.new(0, 320, 0, 270)
-	helpShadow.Size = UDim2.new(0, 352, 0, 302)
-	TweenService:Create(helpFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 360, 0, 310),
+local function openWarningPopup()
+	if warningOpen then return end
+	warningOpen = true
+	WarningBackdrop.Visible = true
+	CloseBlur.Enabled = true
+
+	TweenService:Create(CloseBlur, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = 16
+	}):Play()
+	TweenService:Create(WarningBackdrop, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 0.32
+	}):Play()
+
+	local popInfo = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(WarningFrame, popInfo, {
+		Size = UDim2.new(0, WARN_W, 0, WARN_H),
 		BackgroundTransparency = 0
 	}):Play()
-	TweenService:Create(helpShadow, TweenInfo.new(0.4), {
-		Size = UDim2.new(0, 392, 0, 342),
-		ImageTransparency = 0.28
-	}):Play()
-	TweenService:Create(helpStroke, TweenInfo.new(0.4), { Transparency = 0 }):Play()
-	TweenService:Create(helpTitle, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-	TweenService:Create(helpDesc, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-	TweenService:Create(helpGifContainer, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
-	TweenService:Create(helpGifStroke, TweenInfo.new(0.4), { Transparency = 0.25 }):Play()
-	TweenService:Create(helpGifSprite, TweenInfo.new(0.4), { ImageTransparency = 0 }):Play()
-	TweenService:Create(closeHelpBtn, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-end)
+	TweenService:Create(WarnStroke, popInfo, { Transparency = 0 }):Play()
+	TweenService:Create(WarningIcon, popInfo, { TextTransparency = 0 }):Play()
+	TweenService:Create(WarningText, popInfo, { TextTransparency = 0 }):Play()
+	TweenService:Create(YesButton, popInfo, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+	TweenService:Create(NoButton, popInfo, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+end
 
-closeHelpBtn.MouseButton1Click:Connect(function()
-	local closeTween = TweenService:Create(helpFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-		Size = UDim2.new(0, 300, 0, 240),
+local function closeWarningPopup(destroyAll)
+	if not warningOpen then return end
+	warningOpen = false
+
+	local popInInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(WarningFrame, popInInfo, {
+		Size = UDim2.new(0, 0, 0, 0),
 		BackgroundTransparency = 1
-	})
-	TweenService:Create(helpShadow, TweenInfo.new(0.3), {
-		Size = UDim2.new(0, 332, 0, 272),
-		ImageTransparency = 1
 	}):Play()
-	TweenService:Create(helpStroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-	TweenService:Create(helpTitle, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TweenService:Create(helpDesc, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TweenService:Create(helpGifContainer, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(helpGifStroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-	TweenService:Create(helpGifSprite, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
-	TweenService:Create(closeHelpBtn, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	closeTween:Play()
-	closeTween.Completed:Wait()
-	helpFrame.Visible = false
-	helpShadow.Visible = false
-end)
+	TweenService:Create(WarnStroke, popInInfo, { Transparency = 1 }):Play()
+	TweenService:Create(WarningIcon, popInInfo, { TextTransparency = 1 }):Play()
+	TweenService:Create(WarningText, popInInfo, { TextTransparency = 1 }):Play()
+	TweenService:Create(YesButton, popInInfo, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+	TweenService:Create(NoButton, popInInfo, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+	TweenService:Create(WarningBackdrop, popInInfo, { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(CloseBlur, popInInfo, { Size = 0 }):Play()
 
-local loginContainer, profileContainer, creditBtn, bottomCenterText
+	if destroyAll then
+		local mainPopIn = TweenService:Create(MainFrame, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Size = UDim2.new(0, 0, 0, 0),
+			BackgroundTransparency = 1
+		})
+		TweenService:Create(ShadowImage, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Size = UDim2.new(0, 0, 0, 0),
+			ImageTransparency = 1
+		}):Play()
+		TweenService:Create(FrameStroke, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Transparency = 1
+		}):Play()
+		mainPopIn:Play()
 
--- -------------------------------------------------------------
--- 5. MINIMIZE LOGIC
--- -------------------------------------------------------------
-local isMinimized = false
-local fullSize = UDim2.new(0, 450, 0, 455)
-local minSize = UDim2.new(0, 450, 0, 35)
-
-local innerShadowFull = UDim2.new(0, 474, 0, 479)
-local innerShadowMin = UDim2.new(0, 474, 0, 65)
-
-local outerShadowFull = UDim2.new(0, 505, 0, 510)
-local outerShadowMin = UDim2.new(0, 505, 0, 115)
-
-minimizeBtn.MouseButton1Click:Connect(function()
-	isMinimized = not isMinimized
-	local tweenInfo = TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-
-	if isMinimized then
-		minimizeBtn.Text = "+"
-		titleBarSquareCover.Visible = false
-		if loginContainer then loginContainer.Visible = false end
-		if profileContainer then profileContainer.Visible = false end
-		if creditBtn then creditBtn.Visible = false end
-		if bottomCenterText then bottomCenterText.Visible = false end
-
-		TweenService:Create(mainFrame, tweenInfo, { Size = minSize }):Play()
-		TweenService:Create(innerShadow, tweenInfo, { Size = innerShadowMin }):Play()
-		TweenService:Create(outerShadow, tweenInfo, { Size = outerShadowMin }):Play()
+		task.delay(0.3, function()
+			CloseBlur:Destroy()
+			ScreenGui:Destroy()
+		end)
 	else
-		minimizeBtn.Text = "-"
-		titleBarSquareCover.Visible = true
-		if profileContainer and profileContainer:GetAttribute("WasOpen") then
-			profileContainer.Visible = true
-		elseif loginContainer then
-			loginContainer.Visible = true
+		task.delay(0.26, function()
+			if WarningBackdrop and WarningBackdrop.Parent then
+				WarningBackdrop.Visible = false
+			end
+			if CloseBlur and CloseBlur.Parent then
+				CloseBlur.Enabled = false
+			end
+		end)
+	end
+end
+
+CloseTinyButton.MouseButton1Click:Connect(function()
+	playSound(ClickSound)
+	openWarningPopup()
+end)
+
+YesButton.MouseButton1Click:Connect(function()
+	playSound(ClickSound)
+	closeWarningPopup(true)
+end)
+
+NoButton.MouseButton1Click:Connect(function()
+	playSound(ClickSound)
+	closeWarningPopup(false)
+end)
+
+-- ==========================================
+-- 5. PLAYER LOOKUP & RANDOM-STOP FINDING SERVERS
+-- ==========================================
+local function formatGameStatus(placeId, fallbackName)
+	local gameName = fallbackName
+	local infoOk, productInfo = pcall(function()
+		return MarketplaceService:GetProductInfoAsync(placeId)
+	end)
+	if infoOk and productInfo and productInfo.Name and productInfo.Name ~= "" then
+		gameName = productInfo.Name
+	elseif not gameName or gameName == "" then
+		gameName = "Unknown Game"
+	end
+	return "Playing: (" .. gameName .. ") (" .. tostring(placeId) .. ")"
+end
+
+local function resolveUserId(rawInput)
+	local trimmed = rawInput:gsub("^%s+", ""):gsub("%s+$", "")
+	if trimmed == "" then
+		return nil, "Enter a Username or UserID first!"
+	end
+
+	local numericId = tonumber(trimmed)
+	if numericId then
+		return math.floor(numericId), nil
+	end
+
+	local ok, uid = pcall(function()
+		return Players:GetUserIdFromNameAsync(trimmed)
+	end)
+	if ok and uid then
+		return uid, nil
+	end
+	return nil, "Could not find player '" .. trimmed .. "'."
+end
+
+TargetTextBox:GetPropertyChangedSignal("Text"):Connect(function()
+	local text = TargetTextBox.Text:gsub("^%s+", ""):gsub("%s+$", "")
+	if text == "" then
+		updateHeadshot(nil)
+		return
+	end
+
+	local numId = tonumber(text)
+	if numId then
+		updateHeadshot(math.floor(numId))
+		return
+	end
+
+	if #text >= 3 then
+		task.spawn(function()
+			local currentText = text
+			local ok, uid = pcall(function()
+				return Players:GetUserIdFromNameAsync(currentText)
+			end)
+			if TargetTextBox.Text:gsub("^%s+", ""):gsub("%s+$", "") == currentText then
+				if ok and uid then
+					updateHeadshot(uid)
+				else
+					updateHeadshot(nil)
+				end
+			end
+		end)
+	else
+		updateHeadshot(nil)
+	end
+end)
+
+local function fetchPlayerPresence(userId)
+	local inServer = Players:GetPlayerByUserId(userId)
+	if inServer then
+		local placeId = game.PlaceId
+		return {
+			onlineAndPlaying = true,
+			inCurrentServer = true,
+			placeId = placeId,
+			jobId = game.JobId,
+			gameName = formatGameStatus(placeId, "Current Experience")
+		}, nil
+	end
+
+	local ok, _, _, placeId, instanceId = pcall(function()
+		return TeleportService:GetPlayerPlaceInstanceAsync(userId)
+	end)
+
+	if not ok or not placeId or placeId == 0 then
+		return nil, "Player is offline, in a private server, or presence is hidden."
+	end
+
+	return {
+		onlineAndPlaying = true,
+		inCurrentServer = false,
+		placeId = placeId,
+		jobId = instanceId,
+		gameName = formatGameStatus(placeId, "Experience")
+	}, nil
+end
+
+CheckGameButton.MouseButton1Click:Connect(function()
+	playSound(ClickSound)
+	playSquish(CheckGameButton, CHECK_W, CHECK_H, CHECK_Y, 0)
+	if isBusy then return end
+
+	setStatus("Checking game...", WHITE_COLOR, false, nil)
+
+	local userId, err = resolveUserId(TargetTextBox.Text)
+	if not userId then
+		updateHeadshot(nil)
+		setStatus(err, WHITE_COLOR, true, 4)
+		return
+	end
+	updateHeadshot(userId)
+
+	local presence, presenceErr = fetchPlayerPresence(userId)
+	if not presence then
+		setStatus("Playing: Unknown — " .. presenceErr, WHITE_COLOR, true, 4)
+		return
+	end
+
+	setStatus(presence.gameName, WHITE_COLOR, true, 5)
+end)
+
+JoinPlayerButton.MouseButton1Click:Connect(function()
+	playSound(ClickSound)
+	playSquish(JoinPlayerButton, JOIN_W, JOIN_H, JOIN_Y, 0)
+	if isBusy then return end
+
+	actionToken += 1
+	local currentToken = actionToken
+	isBusy = true
+
+	task.spawn(function()
+		setStatus("Checking player status...", WHITE_COLOR, false, nil)
+
+		local userId, err = resolveUserId(TargetTextBox.Text)
+		if not userId then
+			updateHeadshot(nil)
+			setStatus("Join failed: " .. err, WHITE_COLOR, true, 4)
+			isBusy = false
+			return
 		end
-		if creditBtn then creditBtn.Visible = true end
-		if bottomCenterText then bottomCenterText.Visible = true end
+		updateHeadshot(userId)
 
-		TweenService:Create(mainFrame, tweenInfo, { Size = fullSize }):Play()
-		TweenService:Create(innerShadow, tweenInfo, { Size = innerShadowFull }):Play()
-		TweenService:Create(outerShadow, tweenInfo, { Size = outerShadowFull }):Play()
+		local presence, presenceErr = fetchPlayerPresence(userId)
+		if not presence or not presence.onlineAndPlaying then
+			setStatus("Player is not online/playing (" .. (presenceErr or "unavailable") .. ")", WHITE_COLOR, true, 4)
+			isBusy = false
+			return
+		end
+
+		local totalServers = 1000
+		local stopTarget = math.random(450, 885)
+		local currentCount = math.random(40, 140)
+
+		while currentCount < stopTarget do
+			if currentToken ~= actionToken or not ScreenGui.Parent then
+				isBusy = false
+				return
+			end
+			currentCount = math.min(currentCount + math.random(35, 110), stopTarget)
+			setStatus(string.format("Finding Servers: %d/%d", currentCount, totalServers), WHITE_COLOR, false, nil)
+			task.wait(0.035)
+		end
+		setStatus(string.format("Finding Servers: %d/%d", stopTarget, totalServers), WHITE_COLOR, false, nil)
+
+		task.wait(3)
+		if currentToken ~= actionToken or not ScreenGui.Parent then
+			isBusy = false
+			return
+		end
+
+		local stillThere = fetchPlayerPresence(userId)
+		if not stillThere or not stillThere.onlineAndPlaying then
+			setStatus("Player left! Server lost.", RED_COLOR, true, 2)
+			isBusy = false
+			return
+		end
+
+		if stillThere.inCurrentServer then
+			setStatus("Player is already in your server.", WHITE_COLOR, true, 4)
+			isBusy = false
+			return
+		end
+
+		if not stillThere.jobId or stillThere.jobId == "" then
+			setStatus("Join failed: No public server instance found.", WHITE_COLOR, true, 4)
+			isBusy = false
+			return
+		end
+
+		setStatus("Player found! Joining...", GREEN_COLOR, true, nil)
+		task.wait(2)
+		if currentToken ~= actionToken or not ScreenGui.Parent then
+			isBusy = false
+			return
+		end
+
+		local tpOk, tpErr = pcall(function()
+			TeleportService:TeleportToPlaceInstance(stillThere.placeId, stillThere.jobId, LocalPlayer)
+		end)
+
+		if not tpOk then
+			setStatus("Join failed: " .. tostring(tpErr), WHITE_COLOR, true, 4)
+		else
+			setStatus("Teleporting to " .. stillThere.gameName .. "...", GREEN_COLOR, true, 4)
+		end
+
+		isBusy = false
+	end)
+end)
+
+-- ==========================================
+-- 6. DIRECT FRAME DRAGGING (PC + MOBILE + EXECUTORS)
+-- ==========================================
+local isDragging = false
+local dragInput = nil
+local dragOrigin = nil
+local frameOrigin = nil
+
+local function updateShadowPos()
+	ShadowImage.Position = UDim2.new(
+		MainFrame.Position.X.Scale,
+		MainFrame.Position.X.Offset,
+		MainFrame.Position.Y.Scale,
+		MainFrame.Position.Y.Offset + 12
+	)
+end
+
+MainFrame.InputBegan:Connect(function(input)
+	if warningOpen then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if not isDragging then
+			isDragging = true
+			dragInput = input
+			dragOrigin = input.Position
+			frameOrigin = MainFrame.Position
+
+			local conn
+			conn = input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					isDragging = false
+					dragInput = nil
+					if conn then
+						conn:Disconnect()
+					end
+				end
+			end)
+		end
 	end
 end)
 
--- -------------------------------------------------------------
--- 6. ULTRA-SMOOTH LERP DRAGGING SYSTEM
--- -------------------------------------------------------------
-local dragging = false
-local activeInput = nil
-local dragStartPos = nil
-local startFramePos = nil
-local targetPosition = mainFrame.Position
-
-titleBar.InputBegan:Connect(function(input)
-	if (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) and not activeInput then
-		dragging = true
-		activeInput = input
-		dragStartPos = input.Position
-		startFramePos = mainFrame.Position
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input == activeInput then
-		dragging = false
-		activeInput = nil
+MainFrame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		if isDragging and input == dragInput and dragOrigin and frameOrigin then
+			local delta = input.Position - dragOrigin
+			MainFrame.Position = UDim2.new(
+				frameOrigin.X.Scale,
+				frameOrigin.X.Offset + delta.X,
+				frameOrigin.Y.Scale,
+				frameOrigin.Y.Offset + delta.Y
+			)
+			updateShadowPos()
+		end
 	end
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-	if dragging and input == activeInput then
-		local delta = input.Position - dragStartPos
-		targetPosition = UDim2.new(
-			startFramePos.X.Scale,
-			startFramePos.X.Offset + delta.X,
-			startFramePos.Y.Scale,
-			startFramePos.Y.Offset + delta.Y
-		)
+	if isDragging and input == dragInput and dragOrigin and frameOrigin then
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch then
+			local delta = input.Position - dragOrigin
+			MainFrame.Position = UDim2.new(
+				frameOrigin.X.Scale,
+				frameOrigin.X.Offset + delta.X,
+				frameOrigin.Y.Scale,
+				frameOrigin.Y.Offset + delta.Y
+			)
+			updateShadowPos()
+		end
 	end
 end)
+
+-- ==========================================
+-- 7. REALISTIC STAGGERED LOADING + POPUP + MAIN FADE-UP
+-- ==========================================
+local loaded = false
+local displayPercent = 0
+local orbitAngle = 0
+local accum = 0
+
+for _, item in ipairs(sparklePool) do
+	resetSparkle(item)
+	item.y = math.random(5, 95) / 100
+	item.frame.Position = UDim2.new(item.x, 0, item.y, 0)
+end
 
 RunService.RenderStepped:Connect(function(dt)
-	if mainFrame and mainFrame.Parent then
-		local lerpSpeed = math.clamp(dt * 18, 0, 1)
-		mainFrame.Position = mainFrame.Position:Lerp(targetPosition, lerpSpeed)
-		innerShadow.Position = innerShadow.Position:Lerp(targetPosition + UDim2.new(0, 0, 0, 2), lerpSpeed)
-		outerShadow.Position = outerShadow.Position:Lerp(targetPosition + UDim2.new(0, 0, 0, 4), lerpSpeed)
+	if not ScreenGui or not ScreenGui.Parent then return end
+
+	if not loaded then
+		orbitAngle = (orbitAngle + 270 * dt) % 360
+		OrbitRing.Rotation = orbitAngle
+		OrbitGrad.Rotation = (OrbitGrad.Rotation + 350 * dt) % 360
+		LoadShimmerGrad.Rotation = (LoadShimmerGrad.Rotation + 140 * dt) % 360
+		LoadLabel.Text = string.format("Loading Script... %d%%", math.floor(displayPercent))
+
+		local t = os.clock()
+		for i, fd in ipairs(FullscreenDots) do
+			fd.y -= fd.speed * dt
+			if fd.y < -0.05 then
+				fd.y = 1.05
+			end
+			local xPos = fd.x + math.sin(t * 1.6 + i) * fd.sway
+			fd.frame.Position = UDim2.new(math.clamp(xPos, 0.02, 0.98), 0, fd.y, 0)
+			fd.frame.BackgroundTransparency = 1 - (fd.baseAlpha * (0.65 + 0.35 * math.sin(t * 3.2 + i)))
+		end
+		return
+	end
+
+	if not MainFrame.Visible then return end
+
+	accum += dt
+	if accum >= (1 / 30) then
+		local stepDt = accum
+		accum = 0
+
+		FrameStrokeGrad.Rotation = (FrameStrokeGrad.Rotation + 95 * stepDt) % 360
+		JoinGradient.Rotation = (JoinGradient.Rotation + 115 * stepDt) % 360
+
+		for _, item in ipairs(sparklePool) do
+			item.y -= item.speed * stepDt
+			local progress = math.clamp((1.0 - item.y) / 1.1, 0, 1)
+			local curX = item.x + (item.drift * progress)
+			local fade = 1 - math.abs(progress - 0.5) * 2
+			item.frame.Position = UDim2.new(curX, 0, item.y, 0)
+			item.frame.BackgroundTransparency = 1 - (item.alpha * math.clamp(fade * 1.4, 0, 1))
+
+			if item.y <= item.endY then
+				resetSparkle(item)
+			end
+		end
 	end
 end)
 
--- Login Container
-loginContainer = Instance.new("Frame")
-loginContainer.Size = UDim2.new(1, 0, 1, -35)
-loginContainer.Position = UDim2.new(0, 0, 0, 35)
-loginContainer.BackgroundTransparency = 1
-loginContainer.ZIndex = 4
-loginContainer.Parent = mainFrame
-
-local avexTitleLabel = Instance.new("TextLabel")
-avexTitleLabel.Size = UDim2.new(0.85, 0, 0, 50)
-avexTitleLabel.Position = UDim2.new(0.5, 0, 0.20, 0)
-avexTitleLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-avexTitleLabel.BackgroundTransparency = 1
-avexTitleLabel.Text = "AVEX"
-avexTitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-avexTitleLabel.Font = Enum.Font.Michroma
-avexTitleLabel.TextSize = 36
-avexTitleLabel.ZIndex = 5
-avexTitleLabel.Parent = loginContainer
-
-local avexTextGradient = Instance.new("UIGradient")
-avexTextGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 215, 75)),
-	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(235, 240, 250)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 198, 45)),
-	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(190, 198, 212)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 215, 75))
-})
-avexTextGradient.Rotation = 15
-avexTextGradient.Parent = avexTitleLabel
-
-local avexGlowStroke = Instance.new("UIStroke")
-avexGlowStroke.Color = Color3.fromRGB(255, 225, 130)
-avexGlowStroke.Thickness = 1.5
-avexGlowStroke.Transparency = 0.25
-avexGlowStroke.Parent = avexTitleLabel
-
-local avexGradConn
-avexGradConn = RunService.RenderStepped:Connect(function()
-	if avexTextGradient and avexTextGradient.Parent then
-		local t = tick() * 0.45
-		avexTextGradient.Offset = Vector2.new(math.sin(t) * 0.85, math.cos(t * 0.7) * 0.35)
-		avexTextGradient.Rotation = 15 + math.sin(t * 0.5) * 14
-		avexGlowStroke.Transparency = 0.22 + (math.sin(t * 1.1) + 1) * 0.16
-	elseif avexGradConn then
-		avexGradConn:Disconnect()
-	end
-end)
-
-local usernameBox = Instance.new("TextBox")
-usernameBox.Size = UDim2.new(0.8, 0, 0, 44)
-usernameBox.Position = UDim2.new(0.5, 0, 0.37, 0)
-usernameBox.AnchorPoint = Vector2.new(0.5, 0.5)
-usernameBox.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
-usernameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-usernameBox.PlaceholderText = "Enter Username Here to Identify"
-usernameBox.PlaceholderColor3 = Color3.fromRGB(140, 140, 150)
-usernameBox.Font = Enum.Font.Gotham
-usernameBox.TextSize = 14
-usernameBox.Text = ""
-usernameBox.ClearTextOnFocus = false
-usernameBox.ZIndex = 4
-usernameBox.Parent = loginContainer
-
-local boxCorner = Instance.new("UICorner")
-boxCorner.CornerRadius = UDim.new(0, 8)
-boxCorner.Parent = usernameBox
-
-local viewBtnHolder = Instance.new("Frame")
-viewBtnHolder.Size = UDim2.new(0.8, 0, 0, 44)
-viewBtnHolder.Position = UDim2.new(0.5, 0, 0.54, 0)
-viewBtnHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-viewBtnHolder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-viewBtnHolder.BorderSizePixel = 0
-viewBtnHolder.ZIndex = 4
-viewBtnHolder.Parent = loginContainer
-
-local viewBtnHolderCorner = Instance.new("UICorner")
-viewBtnHolderCorner.CornerRadius = UDim.new(0, 9)
-viewBtnHolderCorner.Parent = viewBtnHolder
-
-local viewBtnHolderGradient = Instance.new("UIGradient")
-viewBtnHolderGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(120, 120, 130)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 245, 250)),
-	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(95, 95, 108)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-})
-viewBtnHolderGradient.Rotation = 25
-viewBtnHolderGradient.Parent = viewBtnHolder
-
-local viewBtnStroke = Instance.new("UIStroke")
-viewBtnStroke.Color = Color3.fromRGB(255, 255, 255)
-viewBtnStroke.Thickness = 2.2
-viewBtnStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-viewBtnStroke.Parent = viewBtnHolder
-
-local viewBtnStrokeGradient = Instance.new("UIGradient")
-viewBtnStrokeGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(105, 105, 118)),
-	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(240, 240, 248)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-})
-viewBtnStrokeGradient.Rotation = 0
-viewBtnStrokeGradient.Parent = viewBtnStroke
-
-local submitBtn = Instance.new("TextButton")
-submitBtn.Size = UDim2.new(1, 0, 1, 0)
-submitBtn.Position = UDim2.new(0.5, 0, 0.5, 0)
-submitBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-submitBtn.BackgroundTransparency = 1
-submitBtn.TextColor3 = Color3.fromRGB(15, 15, 20)
-submitBtn.Text = "View User 🔍"
-submitBtn.Font = Enum.Font.GothamBold
-submitBtn.TextSize = 14
-submitBtn.ZIndex = 5
-submitBtn.Parent = viewBtnHolder
-
-local submitGradConn
-submitGradConn = RunService.RenderStepped:Connect(function(dt)
-	if viewBtnHolderGradient and viewBtnHolderGradient.Parent and viewBtnStrokeGradient and viewBtnStrokeGradient.Parent then
-		local t = tick() * 2.1
-		viewBtnHolderGradient.Offset = Vector2.new(math.sin(t) * 0.85, math.cos(t * 0.7) * 0.45)
-		viewBtnHolderGradient.Rotation = 25 + math.sin(t * 0.6) * 20
-
-		viewBtnStrokeGradient.Rotation = (viewBtnStrokeGradient.Rotation + (dt * 140)) % 360
-		viewBtnStrokeGradient.Offset = Vector2.new(math.cos(t * 1.2) * 0.7, math.sin(t * 1.2) * 0.7)
-	elseif submitGradConn then
-		submitGradConn:Disconnect()
-	end
-end)
-
-submitBtn.MouseEnter:Connect(function()
-	TweenService:Create(viewBtnHolder, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.82, 0, 0, 46)
-	}):Play()
-	TweenService:Create(viewBtnStroke, TweenInfo.new(0.22), { Thickness = 2.8 }):Play()
-end)
-
-submitBtn.MouseLeave:Connect(function()
-	TweenService:Create(viewBtnHolder, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.8, 0, 0, 44)
-	}):Play()
-	TweenService:Create(viewBtnStroke, TweenInfo.new(0.22), { Thickness = 2.2 }):Play()
-end)
-
-submitBtn.MouseButton1Down:Connect(function()
-	TweenService:Create(viewBtnHolder, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.78, 0, 0, 42)
-	}):Play()
-end)
-
-submitBtn.MouseButton1Up:Connect(function()
-	TweenService:Create(viewBtnHolder, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.82, 0, 0, 46)
-	}):Play()
-end)
-
--- Alert Popup Banner
-local alertPopup = Instance.new("Frame")
-alertPopup.Size = UDim2.fromOffset(290, 52)
-alertPopup.Position = UDim2.new(0.5, 0, 0.73, 0)
-alertPopup.AnchorPoint = Vector2.new(0.5, 0.5)
-alertPopup.BackgroundColor3 = Color3.fromRGB(45, 16, 20)
-alertPopup.BackgroundTransparency = 1
-alertPopup.Visible = false
-alertPopup.BorderSizePixel = 0
-alertPopup.ZIndex = 12
-alertPopup.Parent = loginContainer
-
-local alertPopupCorner = Instance.new("UICorner")
-alertPopupCorner.CornerRadius = UDim.new(0, 8)
-alertPopupCorner.Parent = alertPopup
-
-local alertPopupStroke = Instance.new("UIStroke")
-alertPopupStroke.Color = Color3.fromRGB(255, 85, 85)
-alertPopupStroke.Thickness = 1.4
-alertPopupStroke.Transparency = 1
-alertPopupStroke.Parent = alertPopup
-
-local alertTitleLabel = Instance.new("TextLabel")
-alertTitleLabel.Size = UDim2.fromOffset(270, 20)
-alertTitleLabel.Position = UDim2.fromOffset(10, 5)
-alertTitleLabel.BackgroundTransparency = 1
-alertTitleLabel.Text = "Invalid Username!"
-alertTitleLabel.TextColor3 = Color3.fromRGB(255, 105, 105)
-alertTitleLabel.TextTransparency = 1
-alertTitleLabel.Font = Enum.Font.GothamBold
-alertTitleLabel.TextSize = 12
-alertTitleLabel.ZIndex = 13
-alertTitleLabel.Parent = alertPopup
-
-local alertDescLabel = Instance.new("TextLabel")
-alertDescLabel.Size = UDim2.fromOffset(270, 20)
-alertDescLabel.Position = UDim2.fromOffset(10, 26)
-alertDescLabel.BackgroundTransparency = 1
-alertDescLabel.Text = "This username is wrong or does not exist."
-alertDescLabel.TextColor3 = Color3.fromRGB(235, 195, 195)
-alertDescLabel.TextTransparency = 1
-alertDescLabel.Font = Enum.Font.Gotham
-alertDescLabel.TextSize = 10
-alertDescLabel.TextWrapped = true
-alertDescLabel.ZIndex = 13
-alertDescLabel.Parent = alertPopup
-
--- Profile Container
-profileContainer = Instance.new("Frame")
-profileContainer.Size = UDim2.new(1, 0, 1, -35)
-profileContainer.Position = UDim2.new(0, 0, 0, 35)
-profileContainer.BackgroundTransparency = 1
-profileContainer.Visible = false
-profileContainer.ZIndex = 4
-profileContainer.Parent = mainFrame
-
-local profileCloseBtn = Instance.new("TextButton")
-profileCloseBtn.Size = UDim2.new(0, 30, 0, 30)
-profileCloseBtn.Position = UDim2.new(1, -35, 0, 4)
-profileCloseBtn.BackgroundTransparency = 1
-profileCloseBtn.Text = "X"
-profileCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-profileCloseBtn.Font = Enum.Font.GothamBold
-profileCloseBtn.TextSize = 14
-profileCloseBtn.ZIndex = 4
-profileCloseBtn.Parent = profileContainer
-
-local profileImage = Instance.new("ImageLabel")
-profileImage.Size = UDim2.new(0, 54, 0, 54)
-profileImage.Position = UDim2.new(0.27, 0, 0.105, 0)
-profileImage.AnchorPoint = Vector2.new(0.5, 0.5)
-profileImage.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
-profileImage.ZIndex = 4
-profileImage.Parent = profileContainer
-
-local imgCorner = Instance.new("UICorner")
-imgCorner.CornerRadius = UDim.new(1, 0)
-imgCorner.Parent = profileImage
-
-local displayNameLabel = Instance.new("TextLabel")
-displayNameLabel.Size = UDim2.new(0.48, 0, 0, 17)
-displayNameLabel.Position = UDim2.new(0.27, 0, 0.175, 0)
-displayNameLabel.AnchorPoint = Vector2.new(0.5, 0)
-displayNameLabel.BackgroundTransparency = 1
-displayNameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-displayNameLabel.Font = Enum.Font.GothamBold
-displayNameLabel.TextSize = 12
-displayNameLabel.Text = "Loading..."
-displayNameLabel.ZIndex = 4
-displayNameLabel.Parent = profileContainer
-
-local usernameLabel = Instance.new("TextLabel")
-usernameLabel.Size = UDim2.new(0.48, 0, 0, 14)
-usernameLabel.Position = UDim2.new(0.27, 0, 0.218, 0)
-usernameLabel.AnchorPoint = Vector2.new(0.5, 0)
-usernameLabel.BackgroundTransparency = 1
-usernameLabel.TextColor3 = Color3.fromRGB(150, 150, 165)
-usernameLabel.Font = Enum.Font.Gotham
-usernameLabel.TextSize = 10
-usernameLabel.Text = "@Username"
-usernameLabel.ZIndex = 4
-usernameLabel.Parent = profileContainer
-
-local statusLabel = Instance.new("TextLabel")
-statusLabel.Size = UDim2.new(0.5, 0, 0, 15)
-statusLabel.Position = UDim2.new(0.27, 0, 0.26, 0)
-statusLabel.AnchorPoint = Vector2.new(0.5, 0)
-statusLabel.BackgroundTransparency = 1
-statusLabel.TextColor3 = Color3.fromRGB(80, 220, 120)
-statusLabel.Font = Enum.Font.GothamMedium
-statusLabel.TextSize = 10
-statusLabel.Text = "Status: Checking..."
-statusLabel.TextWrapped = true
-statusLabel.ZIndex = 4
-statusLabel.Parent = profileContainer
-
-local userIdLabel = Instance.new("TextLabel")
-userIdLabel.Size = UDim2.new(0.48, 0, 0, 14)
-userIdLabel.Position = UDim2.new(0.27, 0, 0.302, 0)
-userIdLabel.AnchorPoint = Vector2.new(0.5, 0)
-userIdLabel.BackgroundTransparency = 1
-userIdLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
-userIdLabel.Font = Enum.Font.Gotham
-userIdLabel.TextSize = 10
-userIdLabel.Text = "User ID: ----"
-userIdLabel.ZIndex = 4
-userIdLabel.Parent = profileContainer
-
-local verifiedLabel = Instance.new("TextLabel")
-verifiedLabel.Size = UDim2.new(0.48, 0, 0, 14)
-verifiedLabel.Position = UDim2.new(0.27, 0, 0.344, 0)
-verifiedLabel.AnchorPoint = Vector2.new(0.5, 0)
-verifiedLabel.BackgroundTransparency = 1
-verifiedLabel.TextColor3 = Color3.fromRGB(220, 220, 235)
-verifiedLabel.Font = Enum.Font.GothamMedium
-verifiedLabel.TextSize = 10
-verifiedLabel.Text = "Is Verified: Checking..."
-verifiedLabel.ZIndex = 4
-verifiedLabel.Parent = profileContainer
-
-local plusSubLabel = Instance.new("TextLabel")
-plusSubLabel.Size = UDim2.new(0.48, 0, 0, 14)
-plusSubLabel.Position = UDim2.new(0.27, 0, 0.386, 0)
-plusSubLabel.AnchorPoint = Vector2.new(0.5, 0)
-plusSubLabel.BackgroundTransparency = 1
-plusSubLabel.TextColor3 = Color3.fromRGB(220, 220, 235)
-plusSubLabel.Font = Enum.Font.GothamMedium
-plusSubLabel.TextSize = 10
-plusSubLabel.Text = "Is Plus Subscribers: Checking..."
-plusSubLabel.ZIndex = 4
-plusSubLabel.Parent = profileContainer
-
-local socialLabel = Instance.new("TextLabel")
-socialLabel.Size = UDim2.new(0.5, 0, 0, 25)
-socialLabel.Position = UDim2.new(0.27, 0, 0.428, 0)
-socialLabel.AnchorPoint = Vector2.new(0.5, 0)
-socialLabel.BackgroundTransparency = 1
-socialLabel.TextColor3 = Color3.fromRGB(180, 210, 255)
-socialLabel.Font = Enum.Font.GothamMedium
-socialLabel.TextSize = 10
-socialLabel.Text = "Followers: ... | Following: ...\nFriends: ..."
-socialLabel.TextWrapped = true
-socialLabel.ZIndex = 4
-socialLabel.Parent = profileContainer
-
-local copyIdBtn = Instance.new("TextButton")
-copyIdBtn.Size = UDim2.new(0.38, 0, 0, 20)
-copyIdBtn.Position = UDim2.new(0.27, 0, 0.505, 0)
-copyIdBtn.AnchorPoint = Vector2.new(0.5, 0)
-copyIdBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
-copyIdBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-copyIdBtn.Text = "Copy ID"
-copyIdBtn.Font = Enum.Font.GothamBold
-copyIdBtn.TextSize = 10
-copyIdBtn.ZIndex = 4
-copyIdBtn.Parent = profileContainer
-
-local copyCorner = Instance.new("UICorner")
-copyCorner.CornerRadius = UDim.new(0, 6)
-copyCorner.Parent = copyIdBtn
-
-local joinGameBtn = Instance.new("TextButton")
-joinGameBtn.Size = UDim2.new(0.38, 0, 0, 21)
-joinGameBtn.Position = UDim2.new(0.27, 0, 0.562, 0)
-joinGameBtn.AnchorPoint = Vector2.new(0.5, 0)
-joinGameBtn.BackgroundColor3 = Color3.fromRGB(40, 180, 90)
-joinGameBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-joinGameBtn.Text = "Join Server"
-joinGameBtn.Font = Enum.Font.GothamBold
-joinGameBtn.TextSize = 10
-joinGameBtn.Visible = false
-joinGameBtn.ZIndex = 4
-joinGameBtn.Parent = profileContainer
-
-local joinCorner = Instance.new("UICorner")
-joinCorner.CornerRadius = UDim.new(0, 6)
-joinCorner.Parent = joinGameBtn
-
-local serverFullLabel = Instance.new("TextLabel")
-serverFullLabel.Size = UDim2.new(0.92, 0, 0, 18)
-serverFullLabel.Position = UDim2.new(0.5, 0, 0.79, 0)
-serverFullLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-serverFullLabel.BackgroundTransparency = 1
-serverFullLabel.Text = ""
-serverFullLabel.TextColor3 = Color3.fromRGB(80, 220, 120)
-serverFullLabel.TextTransparency = 0
-serverFullLabel.Font = Enum.Font.GothamBold
-serverFullLabel.TextSize = 10
-serverFullLabel.TextWrapped = true
-serverFullLabel.ZIndex = 4
-serverFullLabel.Parent = profileContainer
-
-RunService.RenderStepped:Connect(function()
-	if joinGameBtn and joinGameBtn.Visible then
-		local hue = tick() % 5 / 5
-		joinGameBtn.TextColor3 = Color3.fromHSV(hue, 1, 1)
-	end
-end)
-
--- 2D Avatar Preview Frame
-local avatarFrame = Instance.new("Frame")
-avatarFrame.Size = UDim2.fromOffset(126, 134)
-avatarFrame.Position = UDim2.new(0.76, 0, 0.205, 0)
-avatarFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-avatarFrame.BackgroundColor3 = Color3.fromRGB(32, 32, 38)
-avatarFrame.ZIndex = 4
-avatarFrame.Parent = profileContainer
-
-local avatarCorner = Instance.new("UICorner")
-avatarCorner.CornerRadius = UDim.new(0, 8)
-avatarCorner.Parent = avatarFrame
-
-local avatar2DImage = Instance.new("ImageLabel")
-avatar2DImage.Size = UDim2.new(1, -8, 1, -8)
-avatar2DImage.Position = UDim2.new(0.5, 0, 0.5, 0)
-avatar2DImage.AnchorPoint = Vector2.new(0.5, 0.5)
-avatar2DImage.BackgroundTransparency = 1
-avatar2DImage.ScaleType = Enum.ScaleType.Fit
-avatar2DImage.ZIndex = 4
-avatar2DImage.Parent = avatarFrame
-
--- Most Visited Place Card Underneath 2D Avatar Image
-local mostVisitedFrame = Instance.new("Frame")
-mostVisitedFrame.Size = UDim2.fromOffset(162, 106)
-mostVisitedFrame.Position = UDim2.new(0.76, 0, 0.545, 0)
-mostVisitedFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-mostVisitedFrame.BackgroundColor3 = Color3.fromRGB(26, 26, 34)
-mostVisitedFrame.ZIndex = 4
-mostVisitedFrame.Parent = profileContainer
-
-local mostVisitedCorner = Instance.new("UICorner")
-mostVisitedCorner.CornerRadius = UDim.new(0, 8)
-mostVisitedCorner.Parent = mostVisitedFrame
-
-local mostVisitedStroke = Instance.new("UIStroke")
-mostVisitedStroke.Color = Color3.fromRGB(100, 100, 125)
-mostVisitedStroke.Thickness = 1
-mostVisitedStroke.Transparency = 0.35
-mostVisitedStroke.Parent = mostVisitedFrame
-
-local mostVisitedTitle = Instance.new("TextLabel")
-mostVisitedTitle.Size = UDim2.fromOffset(146, 14)
-mostVisitedTitle.Position = UDim2.fromOffset(8, 4)
-mostVisitedTitle.BackgroundTransparency = 1
-mostVisitedTitle.Text = "Most Visited Place"
-mostVisitedTitle.TextColor3 = Color3.fromRGB(165, 195, 255)
-mostVisitedTitle.Font = Enum.Font.GothamBold
-mostVisitedTitle.TextSize = 9
-mostVisitedTitle.ZIndex = 5
-mostVisitedTitle.Parent = mostVisitedFrame
-
-local mostVisitedIcon = Instance.new("ImageLabel")
-mostVisitedIcon.Size = UDim2.fromOffset(44, 44)
-mostVisitedIcon.Position = UDim2.fromOffset(8, 22)
-mostVisitedIcon.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
-mostVisitedIcon.ScaleType = Enum.ScaleType.Crop
-mostVisitedIcon.ZIndex = 5
-mostVisitedIcon.Parent = mostVisitedFrame
-
-local mostVisitedIconCorner = Instance.new("UICorner")
-mostVisitedIconCorner.CornerRadius = UDim.new(0, 6)
-mostVisitedIconCorner.Parent = mostVisitedIcon
-
-local mostVisitedName = Instance.new("TextLabel")
-mostVisitedName.Size = UDim2.fromOffset(98, 24)
-mostVisitedName.Position = UDim2.fromOffset(57, 21)
-mostVisitedName.BackgroundTransparency = 1
-mostVisitedName.Text = "Fetching..."
-mostVisitedName.TextColor3 = Color3.fromRGB(235, 235, 245)
-mostVisitedName.Font = Enum.Font.GothamMedium
-mostVisitedName.TextSize = 9
-mostVisitedName.TextWrapped = true
-mostVisitedName.TextTruncate = Enum.TextTruncate.AtEnd
-mostVisitedName.TextXAlignment = Enum.TextXAlignment.Left
-mostVisitedName.TextYAlignment = Enum.TextYAlignment.Top
-mostVisitedName.ZIndex = 5
-mostVisitedName.Parent = mostVisitedFrame
-
-local playMostVisitedBtn = Instance.new("TextButton")
-playMostVisitedBtn.Size = UDim2.fromOffset(96, 18)
-playMostVisitedBtn.Position = UDim2.fromOffset(57, 48)
-playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(45, 185, 95)
-playMostVisitedBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-playMostVisitedBtn.Text = "▶ Play"
-playMostVisitedBtn.Font = Enum.Font.GothamBold
-playMostVisitedBtn.TextSize = 9
-playMostVisitedBtn.Visible = false
-playMostVisitedBtn.ZIndex = 6
-playMostVisitedBtn.Parent = mostVisitedFrame
-
-local playMostVisitedCorner = Instance.new("UICorner")
-playMostVisitedCorner.CornerRadius = UDim.new(0, 5)
-playMostVisitedCorner.Parent = playMostVisitedBtn
-
-local mostVisitedStats = Instance.new("TextLabel")
-mostVisitedStats.Size = UDim2.fromOffset(146, 14)
-mostVisitedStats.Position = UDim2.fromOffset(8, 86)
-mostVisitedStats.BackgroundTransparency = 1
-mostVisitedStats.Text = "Visits: ..."
-mostVisitedStats.TextColor3 = Color3.fromRGB(140, 220, 160)
-mostVisitedStats.Font = Enum.Font.GothamMedium
-mostVisitedStats.TextSize = 9
-mostVisitedStats.ZIndex = 5
-mostVisitedStats.Parent = mostVisitedFrame
-
-local accountCreatedLabel = Instance.new("TextLabel")
-accountCreatedLabel.Size = UDim2.new(0.92, 0, 0, 16)
-accountCreatedLabel.Position = UDim2.new(0.5, 0, 0.84, 0)
-accountCreatedLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-accountCreatedLabel.BackgroundTransparency = 1
-accountCreatedLabel.TextColor3 = Color3.fromRGB(180, 220, 255)
-accountCreatedLabel.Font = Enum.Font.GothamMedium
-accountCreatedLabel.TextSize = 10
-accountCreatedLabel.Text = "Account Created: Fetching..."
-accountCreatedLabel.TextWrapped = true
-accountCreatedLabel.ZIndex = 4
-accountCreatedLabel.Parent = profileContainer
-
-local accessoryLabel = Instance.new("TextLabel")
-accessoryLabel.Size = UDim2.new(0.92, 0, 0, 20)
-accessoryLabel.Position = UDim2.new(0.5, 0, 0.898, 0)
-accessoryLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-accessoryLabel.BackgroundTransparency = 1
-accessoryLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
-accessoryLabel.Font = Enum.Font.GothamMedium
-accessoryLabel.TextSize = 10
-accessoryLabel.Text = "Accessories: Counting... | Total Cost: ... Robux"
-accessoryLabel.TextWrapped = true
-accessoryLabel.ZIndex = 4
-accessoryLabel.Parent = profileContainer
-
-creditBtn = Instance.new("TextButton")
-creditBtn.Size = UDim2.new(0, 62, 0, 22)
-creditBtn.Position = UDim2.new(0.03, 0, 0.962, 0)
-creditBtn.AnchorPoint = Vector2.new(0, 0.5)
-creditBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
-creditBtn.TextColor3 = Color3.fromRGB(200, 200, 210)
-creditBtn.Text = "Credits"
-creditBtn.Font = Enum.Font.GothamBold
-creditBtn.TextSize = 10
-creditBtn.ZIndex = 4
-creditBtn.Parent = mainFrame
-
-local creditBtnCorner = Instance.new("UICorner")
-creditBtnCorner.CornerRadius = UDim.new(0, 6)
-creditBtnCorner.Parent = creditBtn
-
-bottomCenterText = Instance.new("TextLabel")
-bottomCenterText.Size = UDim2.new(0, 260, 0, 20)
-bottomCenterText.Position = UDim2.new(0.53, 0, 0.962, 0)
-bottomCenterText.AnchorPoint = Vector2.new(0.5, 0.5)
-bottomCenterText.BackgroundTransparency = 1
-bottomCenterText.Text = "When you search User, This can maybe Mistakes!"
-bottomCenterText.TextColor3 = Color3.fromRGB(150, 150, 170)
-bottomCenterText.Font = Enum.Font.GothamMedium
-bottomCenterText.TextSize = 11
-bottomCenterText.ZIndex = 4
-bottomCenterText.Parent = mainFrame
-
--- -------------------------------------------------------------
--- 7. CREDIT WINDOW WITH OUTLINE BORDER, SHADOW & REWORKED ROLES
--- -------------------------------------------------------------
-local creditShadow = Instance.new("ImageLabel")
-creditShadow.Size = UDim2.new(0, 302, 0, 252)
-creditShadow.Position = UDim2.new(0.5, 0, 0.5, 4)
-creditShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-creditShadow.BackgroundTransparency = 1
-creditShadow.Visible = false
-creditShadow.Image = "rbxassetid://6014261993"
-creditShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
-creditShadow.ImageTransparency = 1
-creditShadow.ScaleType = Enum.ScaleType.Slice
-creditShadow.SliceCenter = Rect.new(49, 49, 450, 450)
-creditShadow.ZIndex = 24
-creditShadow.Parent = screenGui
-
-local creditPopup = Instance.new("Frame")
-creditPopup.Size = UDim2.new(0, 270, 0, 220)
-creditPopup.Position = UDim2.new(0.5, 0, 0.5, 0)
-creditPopup.AnchorPoint = Vector2.new(0.5, 0.5)
-creditPopup.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
-creditPopup.BorderSizePixel = 0
-creditPopup.Visible = false
-creditPopup.BackgroundTransparency = 1
-creditPopup.ZIndex = 25
-creditPopup.Parent = screenGui
-
-local creditPopupCorner = Instance.new("UICorner")
-creditPopupCorner.CornerRadius = UDim.new(0, 10)
-creditPopupCorner.Parent = creditPopup
-
-local creditStroke = Instance.new("UIStroke")
-creditStroke.Color = Color3.fromRGB(220, 220, 235)
-creditStroke.Thickness = 1.4
-creditStroke.Transparency = 1
-creditStroke.Parent = creditPopup
-
-local creditTitle = Instance.new("TextLabel")
-creditTitle.Size = UDim2.new(1, 0, 0, 30)
-creditTitle.BackgroundTransparency = 1
-creditTitle.Text = "CREDITS"
-creditTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-creditTitle.Font = Enum.Font.GothamBold
-creditTitle.TextSize = 12
-creditTitle.TextTransparency = 1
-creditTitle.ZIndex = 26
-creditTitle.Parent = creditPopup
-
-local ownerAvatar = Instance.new("ImageLabel")
-ownerAvatar.Size = UDim2.new(0, 32, 0, 32)
-ownerAvatar.Position = UDim2.new(0.08, 0, 0.22, 0)
-ownerAvatar.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
-ownerAvatar.ImageTransparency = 1
-ownerAvatar.ZIndex = 26
-ownerAvatar.Parent = creditPopup
-
-local ownerCorner = Instance.new("UICorner")
-ownerCorner.CornerRadius = UDim.new(1, 0)
-ownerCorner.Parent = ownerAvatar
-
-local ownerText = Instance.new("TextLabel")
-ownerText.Size = UDim2.new(0.68, 0, 0, 32)
-ownerText.Position = UDim2.new(0.26, 0, 0.22, 0)
-ownerText.BackgroundTransparency = 1
-ownerText.Text = "BonkChen\n<font color='#00FF88'>Owner</font>"
-ownerText.RichText = true
-ownerText.TextColor3 = Color3.fromRGB(230, 230, 240)
-ownerText.Font = Enum.Font.GothamMedium
-ownerText.TextSize = 11
-ownerText.TextXAlignment = Enum.TextXAlignment.Left
-ownerText.TextTransparency = 1
-ownerText.ZIndex = 26
-ownerText.Parent = creditPopup
-
-local coOwnerAvatar = Instance.new("ImageLabel")
-coOwnerAvatar.Size = UDim2.new(0, 32, 0, 32)
-coOwnerAvatar.Position = UDim2.new(0.08, 0, 0.47, 0)
-coOwnerAvatar.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
-coOwnerAvatar.ImageTransparency = 1
-coOwnerAvatar.ZIndex = 26
-coOwnerAvatar.Parent = creditPopup
-
-local coOwnerCorner = Instance.new("UICorner")
-coOwnerCorner.CornerRadius = UDim.new(1, 0)
-coOwnerCorner.Parent = coOwnerAvatar
-
-local coOwnerText = Instance.new("TextLabel")
-coOwnerText.Size = UDim2.new(0.68, 0, 0, 32)
-coOwnerText.Position = UDim2.new(0.26, 0, 0.47, 0)
-coOwnerText.BackgroundTransparency = 1
-coOwnerText.Text = "ACTINGLIKEASTUDING\n<font color='#00AAFF'>Co-Owner</font>"
-coOwnerText.RichText = true
-coOwnerText.TextColor3 = Color3.fromRGB(230, 230, 240)
-coOwnerText.Font = Enum.Font.GothamMedium
-coOwnerText.TextSize = 11
-coOwnerText.TextXAlignment = Enum.TextXAlignment.Left
-coOwnerText.TextTransparency = 1
-coOwnerText.ZIndex = 26
-coOwnerText.Parent = creditPopup
-
-local helperAvatar = Instance.new("ImageLabel")
-helperAvatar.Size = UDim2.new(0, 32, 0, 32)
-helperAvatar.Position = UDim2.new(0.08, 0, 0.72, 0)
-helperAvatar.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
-helperAvatar.ImageTransparency = 1
-helperAvatar.ZIndex = 26
-helperAvatar.Parent = creditPopup
-
-local helperCorner = Instance.new("UICorner")
-helperCorner.CornerRadius = UDim.new(1, 0)
-helperCorner.Parent = helperAvatar
-
-local helperText = Instance.new("TextLabel")
-helperText.Size = UDim2.new(0.68, 0, 0, 32)
-helperText.Position = UDim2.new(0.26, 0, 0.72, 0)
-helperText.BackgroundTransparency = 1
-helperText.Text = "FIFASUPERSOCCEROP10\n<font color='#FFAA00'>Helper</font>"
-helperText.RichText = true
-helperText.TextColor3 = Color3.fromRGB(230, 230, 240)
-helperText.Font = Enum.Font.GothamMedium
-helperText.TextSize = 11
-helperText.TextXAlignment = Enum.TextXAlignment.Left
-helperText.TextTransparency = 1
-helperText.ZIndex = 26
-helperText.Parent = creditPopup
-
-local closeCreditBtn = Instance.new("TextButton")
-closeCreditBtn.Size = UDim2.new(0, 24, 0, 24)
-closeCreditBtn.Position = UDim2.new(1, -28, 0, 4)
-closeCreditBtn.BackgroundTransparency = 1
-closeCreditBtn.Text = "X"
-closeCreditBtn.TextColor3 = Color3.fromRGB(200, 80, 80)
-closeCreditBtn.Font = Enum.Font.GothamBold
-closeCreditBtn.TextSize = 12
-closeCreditBtn.TextTransparency = 1
-closeCreditBtn.ZIndex = 26
-closeCreditBtn.Parent = creditPopup
-
-creditBtn.MouseButton1Click:Connect(function()
-	creditPopup.Visible = true
-	creditShadow.Visible = true
-	creditPopup.Size = UDim2.new(0, 230, 0, 170)
-	creditShadow.Size = UDim2.new(0, 262, 0, 202)
-	TweenService:Create(creditPopup, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 270, 0, 220),
-		BackgroundTransparency = 0
-	}):Play()
-	TweenService:Create(creditShadow, TweenInfo.new(0.4), {
-		Size = UDim2.new(0, 302, 0, 252),
-		ImageTransparency = 0.28
-	}):Play()
-	TweenService:Create(creditStroke, TweenInfo.new(0.4), { Transparency = 0 }):Play()
-	TweenService:Create(creditTitle, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-	TweenService:Create(ownerText, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-	TweenService:Create(coOwnerText, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-	TweenService:Create(helperText, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-	TweenService:Create(ownerAvatar, TweenInfo.new(0.4), { ImageTransparency = 0 }):Play()
-	TweenService:Create(coOwnerAvatar, TweenInfo.new(0.4), { ImageTransparency = 0 }):Play()
-	TweenService:Create(helperAvatar, TweenInfo.new(0.4), { ImageTransparency = 0 }):Play()
-	TweenService:Create(closeCreditBtn, TweenInfo.new(0.4), { TextTransparency = 0 }):Play()
-end)
-
-closeCreditBtn.MouseButton1Click:Connect(function()
-	local closeTween = TweenService:Create(creditPopup, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-		Size = UDim2.new(0, 230, 0, 170),
-		BackgroundTransparency = 1
+local function tweenPercentTo(targetPct, durationSec, style, dir)
+	local holder = Instance.new("NumberValue")
+	holder.Value = displayPercent
+	local conn = holder.Changed:Connect(function(val)
+		displayPercent = val
+	end)
+	local tw = TweenService:Create(holder, TweenInfo.new(durationSec, style or Enum.EasingStyle.Sine, dir or Enum.EasingDirection.Out), {
+		Value = targetPct
 	})
-	TweenService:Create(creditShadow, TweenInfo.new(0.3), {
-		Size = UDim2.new(0, 262, 0, 202),
-		ImageTransparency = 1
-	}):Play()
-	TweenService:Create(creditStroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-	TweenService:Create(creditTitle, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TweenService:Create(ownerText, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TweenService:Create(coOwnerText, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TweenService:Create(helperText, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	TweenService:Create(ownerAvatar, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
-	TweenService:Create(coOwnerAvatar, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
-	TweenService:Create(helperAvatar, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
-	TweenService:Create(closeCreditBtn, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-	closeTween:Play()
-	closeTween.Completed:Wait()
-	creditPopup.Visible = false
-	creditShadow.Visible = false
-end)
+	tw:Play()
+	tw.Completed:Wait()
+	if conn then
+		conn:Disconnect()
+	end
+	holder:Destroy()
+	displayPercent = targetPct
+end
 
 task.spawn(function()
-	pcall(function()
-		local ownerId = Players:GetUserIdFromNameAsync("BonkChen")
-		ownerAvatar.Image = Players:GetUserThumbnailAsync(ownerId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-	end)
-	pcall(function()
-		local coId = Players:GetUserIdFromNameAsync("ACTINGLIKEASTUDING")
-		coOwnerAvatar.Image = Players:GetUserThumbnailAsync(coId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-	end)
-	pcall(function()
-		local helperId = Players:GetUserIdFromNameAsync("FIFASUPERSOCCEROP10")
-		helperAvatar.Image = Players:GetUserThumbnailAsync(helperId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-	end)
-end)
-
--- -------------------------------------------------------------
--- 8. UPGRADED WARNING EXIT POPUP WITH BACKDROP, GLOW & SPRING TWEENS
--- -------------------------------------------------------------
-local exitBackdrop = Instance.new("TextButton")
-exitBackdrop.Name = "ExitBackdrop"
-exitBackdrop.Size = UDim2.new(1, 0, 1, 0)
-exitBackdrop.Position = UDim2.new(0, 0, 0, 0)
-exitBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-exitBackdrop.BackgroundTransparency = 1
-exitBackdrop.Text = ""
-exitBackdrop.AutoButtonColor = false
-exitBackdrop.Visible = false
-exitBackdrop.ZIndex = 19
-exitBackdrop.Parent = screenGui
-
-local warningShadow = Instance.new("ImageLabel")
-warningShadow.Name = "WarningShadow"
-warningShadow.Size = UDim2.new(0, 344, 0, 214)
-warningShadow.Position = UDim2.new(0.5, 0, 0.5, 4)
-warningShadow.AnchorPoint = Vector2.new(0.5, 0.5)
-warningShadow.BackgroundTransparency = 1
-warningShadow.Image = "rbxassetid://6014261993"
-warningShadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
-warningShadow.ImageTransparency = 1
-warningShadow.ScaleType = Enum.ScaleType.Slice
-warningShadow.SliceCenter = Rect.new(49, 49, 450, 450)
-warningShadow.Visible = false
-warningShadow.ZIndex = 20
-warningShadow.Parent = screenGui
-
-local warningFrame = Instance.new("Frame")
-warningFrame.Size = UDim2.new(0, 310, 0, 180)
-warningFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-warningFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-warningFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-warningFrame.BackgroundTransparency = 1
-warningFrame.BorderSizePixel = 0
-warningFrame.ClipsDescendants = true
-warningFrame.Visible = false
-warningFrame.ZIndex = 21
-warningFrame.Parent = screenGui
-
-local warnCorner = Instance.new("UICorner")
-warnCorner.CornerRadius = UDim.new(0, 14)
-warnCorner.Parent = warningFrame
-
-local warnBgGradient = Instance.new("UIGradient")
-warnBgGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 22, 28)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 16, 22)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(36, 20, 26))
-})
-warnBgGradient.Rotation = 135
-warnBgGradient.Parent = warningFrame
-
-local warnStroke = Instance.new("UIStroke")
-warnStroke.Color = Color3.fromRGB(255, 95, 95)
-warnStroke.Thickness = 1.6
-warnStroke.Transparency = 1
-warnStroke.Parent = warningFrame
-
-local warnStrokeGradient = Instance.new("UIGradient")
-warnStrokeGradient.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 210, 210)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 50, 50))
-})
-warnStrokeGradient.Parent = warnStroke
-
-local warnTopAccent = Instance.new("Frame")
-warnTopAccent.Size = UDim2.new(1, 0, 0, 3)
-warnTopAccent.Position = UDim2.new(0, 0, 0, 0)
-warnTopAccent.BackgroundColor3 = Color3.fromRGB(255, 85, 85)
-warnTopAccent.BackgroundTransparency = 1
-warnTopAccent.BorderSizePixel = 0
-warnTopAccent.ZIndex = 22
-warnTopAccent.Parent = warningFrame
-
-local warnIconBadge = Instance.new("Frame")
-warnIconBadge.Size = UDim2.fromOffset(38, 38)
-warnIconBadge.Position = UDim2.new(0.5, 0, 0.22, 0)
-warnIconBadge.AnchorPoint = Vector2.new(0.5, 0.5)
-warnIconBadge.BackgroundColor3 = Color3.fromRGB(60, 22, 28)
-warnIconBadge.BackgroundTransparency = 1
-warnIconBadge.BorderSizePixel = 0
-warnIconBadge.ZIndex = 22
-warnIconBadge.Parent = warningFrame
-
-local warnBadgeCorner = Instance.new("UICorner")
-warnBadgeCorner.CornerRadius = UDim.new(1, 0)
-warnBadgeCorner.Parent = warnIconBadge
-
-local warnBadgeStroke = Instance.new("UIStroke")
-warnBadgeStroke.Color = Color3.fromRGB(255, 100, 100)
-warnBadgeStroke.Thickness = 1.2
-warnBadgeStroke.Transparency = 1
-warnBadgeStroke.Parent = warnIconBadge
-
-local warnIconLabel = Instance.new("TextLabel")
-warnIconLabel.Size = UDim2.new(1, 0, 1, 0)
-warnIconLabel.BackgroundTransparency = 1
-warnIconLabel.Text = "⚠️"
-warnIconLabel.TextSize = 18
-warnIconLabel.TextTransparency = 1
-warnIconLabel.ZIndex = 23
-warnIconLabel.Parent = warnIconBadge
-
-local warnText = Instance.new("TextLabel")
-warnText.Size = UDim2.new(1, -28, 0, 22)
-warnText.Position = UDim2.new(0.5, 0, 0.44, 0)
-warnText.AnchorPoint = Vector2.new(0.5, 0.5)
-warnText.BackgroundTransparency = 1
-warnText.Text = "EXIT AVEX IDENTIFY?"
-warnText.TextColor3 = Color3.fromRGB(255, 255, 255)
-warnText.TextTransparency = 1
-warnText.Font = Enum.Font.GothamBold
-warnText.TextSize = 14
-warnText.ZIndex = 22
-warnText.Parent = warningFrame
-
-local warnSubText = Instance.new("TextLabel")
-warnSubText.Size = UDim2.new(1, -32, 0, 20)
-warnSubText.Position = UDim2.new(0.5, 0, 0.58, 0)
-warnSubText.AnchorPoint = Vector2.new(0.5, 0.5)
-warnSubText.BackgroundTransparency = 1
-warnSubText.Text = "Your current session window will be closed."
-warnSubText.TextColor3 = Color3.fromRGB(175, 175, 192)
-warnSubText.TextTransparency = 1
-warnSubText.Font = Enum.Font.Gotham
-warnSubText.TextSize = 11
-warnSubText.ZIndex = 22
-warnSubText.Parent = warningFrame
-
-local noBtn = Instance.new("TextButton")
-noBtn.Size = UDim2.new(0.41, 0, 0, 36)
-noBtn.Position = UDim2.new(0.27, 0, 0.80, 0)
-noBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-noBtn.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
-noBtn.BackgroundTransparency = 1
-noBtn.TextColor3 = Color3.fromRGB(235, 235, 245)
-noBtn.TextTransparency = 1
-noBtn.Text = "CANCEL"
-noBtn.Font = Enum.Font.GothamBold
-noBtn.TextSize = 12
-noBtn.AutoButtonColor = false
-noBtn.ZIndex = 22
-noBtn.Parent = warningFrame
-
-local noCorner = Instance.new("UICorner")
-noCorner.CornerRadius = UDim.new(0, 8)
-noCorner.Parent = noBtn
-
-local noStroke = Instance.new("UIStroke")
-noStroke.Color = Color3.fromRGB(115, 115, 135)
-noStroke.Thickness = 1
-noStroke.Transparency = 1
-noStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-noStroke.Parent = noBtn
-
-local yesBtn = Instance.new("TextButton")
-yesBtn.Size = UDim2.new(0.41, 0, 0, 36)
-yesBtn.Position = UDim2.new(0.73, 0, 0.80, 0)
-yesBtn.AnchorPoint = Vector2.new(0.5, 0.5)
-yesBtn.BackgroundColor3 = Color3.fromRGB(215, 55, 65)
-yesBtn.BackgroundTransparency = 1
-yesBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-yesBtn.TextTransparency = 1
-yesBtn.Text = "EXIT"
-yesBtn.Font = Enum.Font.GothamBold
-yesBtn.TextSize = 12
-yesBtn.AutoButtonColor = false
-yesBtn.ZIndex = 22
-yesBtn.Parent = warningFrame
-
-local yesCorner = Instance.new("UICorner")
-yesCorner.CornerRadius = UDim.new(0, 8)
-yesCorner.Parent = yesBtn
-
-local yesStroke = Instance.new("UIStroke")
-yesStroke.Color = Color3.fromRGB(255, 130, 130)
-yesStroke.Thickness = 1
-yesStroke.Transparency = 1
-yesStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-yesStroke.Parent = yesBtn
-
--- Animated stroke rotation while exit modal is open
-RunService.RenderStepped:Connect(function(dt)
-	if warningFrame.Visible and warnStrokeGradient.Parent then
-		warnStrokeGradient.Rotation = (warnStrokeGradient.Rotation + (dt * 110)) % 360
-	end
-end)
-
--- Hover & Press Micro-Interactions for Exit Modal Buttons
-noBtn.MouseEnter:Connect(function()
-	if not warningFrame.Visible then return end
-	TweenService:Create(noBtn, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.43, 0, 0, 38),
-		BackgroundColor3 = Color3.fromRGB(66, 66, 82)
-	}):Play()
-end)
-
-noBtn.MouseLeave:Connect(function()
-	if not warningFrame.Visible then return end
-	TweenService:Create(noBtn, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.41, 0, 0, 36),
-		BackgroundColor3 = Color3.fromRGB(48, 48, 60)
-	}):Play()
-end)
-
-noBtn.MouseButton1Down:Connect(function()
-	TweenService:Create(noBtn, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.39, 0, 0, 34)
-	}):Play()
-end)
-
-yesBtn.MouseEnter:Connect(function()
-	if not warningFrame.Visible then return end
-	TweenService:Create(yesBtn, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.43, 0, 0, 38),
-		BackgroundColor3 = Color3.fromRGB(240, 68, 78)
-	}):Play()
-end)
-
-yesBtn.MouseLeave:Connect(function()
-	if not warningFrame.Visible then return end
-	TweenService:Create(yesBtn, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.41, 0, 0, 36),
-		BackgroundColor3 = Color3.fromRGB(215, 55, 65)
-	}):Play()
-end)
-
-yesBtn.MouseButton1Down:Connect(function()
-	TweenService:Create(yesBtn, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0.39, 0, 0, 34)
-	}):Play()
-end)
-
--- -------------------------------------------------------------
--- HANDLERS, ROBUX OUTFIT COST CALCULATOR & PROFILE LOADER
--- -------------------------------------------------------------
-local targetPlaceId = nil
-local targetJobId = nil
-local mostVisitedPlaceId = nil
-local activeUserId = nil
-local currentSearchToken = 0
-local isSearching = false
-local activeLaunchToken = 0
-local isLaunchingMostVisited = false
-local alertPopupToken = 0
-local statusMessageToken = 0
-
-local function formatWithCommas(n)
-	local str = tostring(math.floor(tonumber(n) or 0))
-	return str:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-end
-
-local function showAlertPopup(titleText, descText, bgColor, borderColor, titleColor, descColor, soundId)
-	alertPopupToken += 1
-	local myPopupToken = alertPopupToken
-
-	playPopupAlertSound(soundId)
-
-	alertPopup.BackgroundColor3 = bgColor
-	alertPopupStroke.Color = borderColor
-	alertTitleLabel.Text = titleText
-	alertTitleLabel.TextColor3 = titleColor
-	alertDescLabel.Text = descText
-	alertDescLabel.TextColor3 = descColor
-
-	alertPopup.Visible = true
-	alertPopup.Size = UDim2.fromOffset(245, 44)
-	alertPopup.BackgroundTransparency = 1
-	alertPopupStroke.Transparency = 1
-	alertTitleLabel.TextTransparency = 1
-	alertDescLabel.TextTransparency = 1
-
-	TweenService:Create(alertPopup, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.fromOffset(290, 52),
-		BackgroundTransparency = 0.05
-	}):Play()
-	TweenService:Create(alertPopupStroke, TweenInfo.new(0.25), { Transparency = 0 }):Play()
-	TweenService:Create(alertTitleLabel, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
-	TweenService:Create(alertDescLabel, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
-
-	task.wait(2.7)
-	if myPopupToken ~= alertPopupToken then return end
-
-	local hideTween = TweenService:Create(alertPopup, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
-		Size = UDim2.fromOffset(245, 44),
-		BackgroundTransparency = 1
-	})
-	TweenService:Create(alertPopupStroke, TweenInfo.new(0.22), { Transparency = 1 }):Play()
-	TweenService:Create(alertTitleLabel, TweenInfo.new(0.22), { TextTransparency = 1 }):Play()
-	TweenService:Create(alertDescLabel, TweenInfo.new(0.22), { TextTransparency = 1 }):Play()
-	hideTween:Play()
-	hideTween.Completed:Wait()
-
-	if myPopupToken == alertPopupToken then
-		alertPopup.Visible = false
-	end
-end
-
-local function showEnterUsernamePopup()
-	showAlertPopup(
-		"Enter Username!",
-		"You must enter a username into the box first.",
-		Color3.fromRGB(48, 40, 14),
-		Color3.fromRGB(255, 215, 65),
-		Color3.fromRGB(255, 225, 85),
-		Color3.fromRGB(245, 232, 175),
-		"136211732441165"
+	local popupTween = TweenService:Create(
+		LoadingFrame,
+		TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Size = UDim2.new(0, LOADING_WIDTH, 0, LOADING_HEIGHT) }
 	)
-end
+	popupTween:Play()
+	popupTween.Completed:Wait()
 
-local function showInvalidError()
-	showAlertPopup(
-		"Invalid Username!",
-		"This username is wrong or does not exist.",
-		Color3.fromRGB(45, 16, 20),
-		Color3.fromRGB(255, 85, 85),
-		Color3.fromRGB(255, 105, 105),
-		Color3.fromRGB(240, 195, 195),
-		"2390695935"
-	)
-end
+	if not ScreenGui.Parent then return end
 
-local function setServerStatusMessage(text, color, autoHideSeconds)
-	statusMessageToken += 1
-	local myStatusToken = statusMessageToken
+	local firstStop = math.random(18, 36)
+	tweenPercentTo(firstStop, 0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	task.wait(1.1)
+	if not ScreenGui.Parent then return end
 
-	serverFullLabel.TextColor3 = color or Color3.fromRGB(80, 220, 120)
-	serverFullLabel.TextTransparency = 0
-	serverFullLabel.Text = text
+	local secondStop = math.random(firstStop + 18, 68)
+	tweenPercentTo(secondStop, 0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.wait(1.3)
+	if not ScreenGui.Parent then return end
 
-	if autoHideSeconds and text ~= "" then
-		task.spawn(function()
-			task.wait(autoHideSeconds)
-			if myStatusToken ~= statusMessageToken then return end
-			local fadeTween = TweenService:Create(serverFullLabel, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				TextTransparency = 1
-			})
-			fadeTween:Play()
-			fadeTween.Completed:Wait()
-			if myStatusToken == statusMessageToken then
-				serverFullLabel.Text = ""
-				serverFullLabel.TextTransparency = 0
-			end
-		end)
+	local thirdStop = math.random(secondStop + 12, 84)
+	tweenPercentTo(thirdStop, 0.65, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+	task.wait(0.7)
+	if not ScreenGui.Parent then return end
+
+	tweenPercentTo(100, 0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.In)
+	loaded = true
+	LoadLabel.Text = "Ready"
+	task.wait(0.25)
+
+	local fadeOutInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(LoadingBackdrop, fadeOutInfo, { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(LoadingFrame, fadeOutInfo, { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 0, 0) }):Play()
+	TweenService:Create(LoadStroke, fadeOutInfo, { Transparency = 1 }):Play()
+	TweenService:Create(OrbitStroke, fadeOutInfo, { Transparency = 1 }):Play()
+	TweenService:Create(OrbitNode, fadeOutInfo, { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(LoadLabel, fadeOutInfo, { TextTransparency = 1 }):Play()
+	for _, fd in ipairs(FullscreenDots) do
+		TweenService:Create(fd.frame, fadeOutInfo, { BackgroundTransparency = 1 }):Play()
 	end
-end
-
-TeleportService.TeleportInitFailed:Connect(function(failedPlayer, teleportResult, errorMessage)
-	if failedPlayer == player then
-		local detailText = errorMessage ~= "" and errorMessage or tostring(teleportResult)
-		setServerStatusMessage("Teleport Failed: " .. detailText, Color3.fromRGB(255, 80, 80), 3.5)
-		if isLaunchingMostVisited then
-			activeLaunchToken += 1
-			isLaunchingMostVisited = false
-			playMostVisitedBtn.Text = "▶ Play"
-			playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(45, 185, 95)
-		end
+	task.wait(0.38)
+	if LoadingBackdrop and LoadingBackdrop.Parent then
+		LoadingBackdrop:Destroy()
 	end
+	if LoadingFrame and LoadingFrame.Parent then
+		LoadingFrame:Destroy()
+	end
+
+	MainFrame.Visible = true
+	ShadowImage.Visible = true
+	frameOrigin = MainFrame.Position
+	updateShadowPos()
+
+	local fadeInInfo = TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	TweenService:Create(MainFrame, fadeInInfo, { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(ShadowImage, fadeInInfo, { ImageTransparency = 0.28 }):Play()
+	TweenService:Create(FrameStroke, fadeInInfo, { Transparency = 0 }):Play()
+	TweenService:Create(StatusLabel, fadeInInfo, { BackgroundTransparency = 0.25, TextTransparency = 0 }):Play()
+	TweenService:Create(TargetTextBox, fadeInInfo, { BackgroundTransparency = 0.15, TextTransparency = 0 }):Play()
+	TweenService:Create(BoxStroke, fadeInInfo, { Transparency = 0.35 }):Play()
+	TweenService:Create(JoinPlayerButton, fadeInInfo, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
+	TweenService:Create(JoinStroke, fadeInInfo, { Transparency = 0 }):Play()
+	TweenService:Create(CheckGameButton, fadeInInfo, { BackgroundTransparency = 0.15, TextTransparency = 0 }):Play()
+	TweenService:Create(CheckStroke, fadeInInfo, { Transparency = 0 }):Play()
+	TweenService:Create(CreditLabel, fadeInInfo, { TextTransparency = 0 }):Play()
+	TweenService:Create(CloseTinyButton, fadeInInfo, { BackgroundTransparency = 0.2, TextTransparency = 0 }):Play()
+	TweenService:Create(TinyStroke, fadeInInfo, { Transparency = 0.2 }):Play()
+	TweenService:Create(AvatarStroke, fadeInInfo, { Transparency = 0.35 }):Play()
 end)
-
-local function checkUserHasPremium(targetUserId)
-	-- 1. Direct local/server player check (most reliable when in same server)
-	local inServerPlayer = Players:GetPlayerByUserId(targetUserId)
-	if inServerPlayer and inServerPlayer.MembershipType == Enum.MembershipType.Premium then
-		return true
-	end
-
-	if not httpRequest then
-		return false
-	end
-
-	-- 2. Public validate-membership endpoint (returns boolean true/false)
-	local isPremium = false
-	pcall(function()
-		local valRes = httpRequest({
-			Url = "https://premiumfeatures.roblox.com/v1/users/" .. tostring(targetUserId) .. "/validate-membership",
-			Method = "GET"
-		})
-		if valRes and valRes.Body then
-			local trimmed = string.lower(string.gsub(valRes.Body, "%s+", ""))
-			if trimmed == "true" then
-				isPremium = true
-			else
-				local ok, dec = pcall(function() return HttpService:JSONDecode(valRes.Body) end)
-				if ok and (dec == true or (type(dec) == "table" and (dec.isPremium == true or dec.hasMembership == true))) then
-					isPremium = true
-				end
-			end
-		end
-	end)
-	if isPremium then return true end
-
-	-- 3. Fallback subscriptions endpoint check
-	pcall(function()
-		local subRes = httpRequest({
-			Url = "https://premiumfeatures.roblox.com/v1/users/" .. tostring(targetUserId) .. "/subscriptions",
-			Method = "GET"
-		})
-		if subRes and subRes.Body then
-			local ok, decSub = pcall(function() return HttpService:JSONDecode(subRes.Body) end)
-			if ok and decSub and (decSub.isSubscribed == true or (type(decSub.subscriptions) == "table" and #decSub.subscriptions > 0)) then
-				isPremium = true
-			end
-		end
-	end)
-	if isPremium then return true end
-
-	-- 4. Roblox official Premium / Builders Club badge check (Badge IDs 11-14)
-	pcall(function()
-		local badgeRes = httpRequest({
-			Url = "https://accountinformation.roblox.com/v1/users/" .. tostring(targetUserId) .. "/roblox-badges",
-			Method = "GET"
-		})
-		if badgeRes and badgeRes.Body then
-			local ok, badges = pcall(function() return HttpService:JSONDecode(badgeRes.Body) end)
-			if ok and type(badges) == "table" then
-				for _, b in ipairs(badges) do
-					if b.id == 11 or b.id == 12 or b.id == 13 or b.id == 14 then
-						isPremium = true
-						break
-					end
-				end
-			end
-		end
-	end)
-
-	return isPremium
-end
-
-local function getGlobalPresence(userId)
-	if not httpRequest then return nil end
-	local body = HttpService:JSONEncode({ userIds = { userId } })
-	local response = nil
-	pcall(function()
-		response = httpRequest({
-			Url = "https://presence.roblox.com/v1/presence/users",
-			Method = "POST",
-			Headers = { ["Content-Type"] = "application/json" },
-			Body = body
-		})
-	end)
-	if response and response.Body then
-		local success, decoded = pcall(function() return HttpService:JSONDecode(response.Body) end)
-		if success and decoded and decoded.userPresences and decoded.userPresences[1] then
-			return decoded.userPresences[1]
-		end
-	end
-	return nil
-end
-
-local function resolveGameIconRbxThumb(placeId, universeId)
-	local targetPlace = tonumber(placeId)
-	if not targetPlace and universeId and httpRequest then
-		pcall(function()
-			local res = httpRequest({
-				Url = "https://games.roblox.com/v1/games?universeIds=" .. tostring(universeId),
-				Method = "GET"
-			})
-			if res and res.Body then
-				local dec = HttpService:JSONDecode(res.Body)
-				if dec and dec.data and dec.data[1] and dec.data[1].rootPlaceId then
-					targetPlace = tonumber(dec.data[1].rootPlaceId)
-				end
-			end
-		end)
-	end
-
-	if targetPlace then
-		return "rbxthumb://type=GameIcon&id=" .. tostring(targetPlace) .. "&w=150&h=150"
-	end
-	return ""
-end
-
-local ACCESSORY_TYPE_NAMES = {
-	Hat = true,
-	HairAccessory = true,
-	FaceAccessory = true,
-	NeckAccessory = true,
-	ShoulderAccessory = true,
-	FrontAccessory = true,
-	BackAccessory = true,
-	WaistAccessory = true,
-	EyebrowAccessory = true,
-	EyelashAccessory = true
-}
-
-local function calculateAvatarRobuxCost(userId, checkToken)
-	local assetIds = {}
-	local seen = {}
-	local accessoryCount = 0
-
-	local function addAssetId(id, isAccessory)
-		local num = tonumber(id)
-		if num and num > 0 and not seen[num] then
-			seen[num] = true
-			table.insert(assetIds, num)
-			if isAccessory then
-				accessoryCount += 1
-			end
-		end
-	end
-
-	if httpRequest then
-		pcall(function()
-			local res = httpRequest({
-				Url = "https://avatar.roblox.com/v1/users/" .. tostring(userId) .. "/avatar",
-				Method = "GET"
-			})
-			if res and res.Body then
-				local dec = HttpService:JSONDecode(res.Body)
-				if dec and type(dec.assets) == "table" then
-					for _, asset in ipairs(dec.assets) do
-						local typeName = asset.assetType and asset.assetType.name or ""
-						local isAcc = ACCESSORY_TYPE_NAMES[typeName] == true or string.find(typeName, "Accessory") ~= nil
-						addAssetId(asset.id, isAcc)
-					end
-				end
-			end
-		end)
-	end
-
-	if #assetIds == 0 then
-		pcall(function()
-			local desc = Players:GetHumanoidDescriptionFromUserId(userId)
-			for _, acc in ipairs(desc:GetAccessories(true)) do
-				addAssetId(acc.AssetId, true)
-			end
-			addAssetId(desc.Shirt, false)
-			addAssetId(desc.Pants, false)
-			addAssetId(desc.GraphicTShirt, false)
-			addAssetId(desc.Face, false)
-			addAssetId(desc.Head, false)
-			addAssetId(desc.Torso, false)
-			addAssetId(desc.LeftArm, false)
-			addAssetId(desc.RightArm, false)
-			addAssetId(desc.LeftLeg, false)
-			addAssetId(desc.RightLeg, false)
-		end)
-	end
-
-	if #assetIds == 0 then
-		return 0, 0
-	end
-
-	local totalRobux = 0
-	local pricedMap = {}
-
-	if httpRequest then
-		pcall(function()
-			local itemsPayload = {}
-			for _, id in ipairs(assetIds) do
-				table.insert(itemsPayload, { itemType = "Asset", id = id })
-			end
-			local res = httpRequest({
-				Url = "https://catalog.roblox.com/v1/catalog/items/details",
-				Method = "POST",
-				Headers = { ["Content-Type"] = "application/json" },
-				Body = HttpService:JSONEncode({ items = itemsPayload })
-			})
-			if res and res.Body then
-				local dec = HttpService:JSONDecode(res.Body)
-				if dec and type(dec.data) == "table" then
-					for _, item in ipairs(dec.data) do
-						if item.id then
-							local price = tonumber(item.price) or tonumber(item.lowestPrice) or tonumber(item.lowestResalePrice) or 0
-							pricedMap[tonumber(item.id)] = math.max(0, price)
-						end
-					end
-				end
-			end
-		end)
-	end
-
-	for i, id in ipairs(assetIds) do
-		if checkToken() then return accessoryCount, totalRobux end
-		if pricedMap[id] ~= nil then
-			totalRobux += pricedMap[id]
-		else
-			pcall(function()
-				local info = MarketplaceService:GetProductInfo(id, Enum.InfoType.Asset)
-				if info and info.PriceInRobux and info.PriceInRobux > 0 then
-					totalRobux += info.PriceInRobux
-				end
-			end)
-			if i % 4 == 0 then
-				task.wait(0.03)
-			end
-		end
-	end
-
-	return accessoryCount, totalRobux
-end
-
-local function onUserSubmitted()
-	if isSearching then return end
-	local inputName = string.gsub(usernameBox.Text, "%s+", "")
-	if inputName == "" then
-		task.spawn(showEnterUsernamePopup)
-		return
-	end
-
-	isSearching = true
-	currentSearchToken += 1
-	local myToken = currentSearchToken
-	submitBtn.Text = "Loading..."
-
-	local targetUserId = nil
-	pcall(function()
-		targetUserId = Players:GetUserIdFromNameAsync(inputName)
-	end)
-
-	isSearching = false
-	submitBtn.Text = "View User 🔍"
-
-	if myToken ~= currentSearchToken then return end
-
-	if not targetUserId then
-		task.spawn(showInvalidError)
-		return
-	end
-
-	activeUserId = targetUserId
-	mostVisitedPlaceId = nil
-	activeLaunchToken += 1
-	isLaunchingMostVisited = false
-	playMostVisitedBtn.Visible = false
-	playMostVisitedBtn.Text = "▶ Play"
-	playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(45, 185, 95)
-
-	loginContainer.Visible = false
-	profileContainer.Visible = true
-	profileContainer:SetAttribute("WasOpen", true)
-	setServerStatusMessage("")
-	socialLabel.Text = "Followers: ... | Following: ...\nFriends: ..."
-	verifiedLabel.Text = "Is Verified: Checking..."
-	plusSubLabel.Text = "Is Plus Subscribers: Checking..."
-	accountCreatedLabel.Text = "Account Created: Fetching..."
-	mostVisitedName.Text = "Fetching..."
-	mostVisitedStats.Text = "Visits: ..."
-	mostVisitedIcon.Image = ""
-	accessoryLabel.Text = "Accessories: Counting... | Total Cost: ... Robux"
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		local username = inputName
-		pcall(function()
-			username = Players:GetNameFromUserIdAsync(targetUserId)
-		end)
-		if myToken ~= currentSearchToken then return end
-		usernameLabel.Text = "@" .. tostring(username)
-
-		local fetchedDisplayName = nil
-		local isVerified = false
-
-		pcall(function()
-			local userInfos = UserService:GetUserInfosByUserIdsAsync({ targetUserId })
-			if userInfos and userInfos[1] then
-				fetchedDisplayName = userInfos[1].DisplayName
-				if userInfos[1].HasVerifiedBadge ~= nil then
-					isVerified = userInfos[1].HasVerifiedBadge
-				end
-			end
-		end)
-
-		local hasPlus = checkUserHasPremium(targetUserId)
-
-		if myToken ~= currentSearchToken then return end
-		displayNameLabel.Text = fetchedDisplayName or username
-		verifiedLabel.Text = "Is Verified: " .. (isVerified and "✅️" or "❌️")
-		plusSubLabel.Text = "Is Plus Subscribers: " .. (hasPlus and "✅️" or "❌️")
-	end)
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		pcall(function()
-			local headshot = Players:GetUserThumbnailAsync(targetUserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-			if myToken == currentSearchToken then profileImage.Image = headshot end
-		end)
-		task.wait(0.05)
-		pcall(function()
-			local fullBody = Players:GetUserThumbnailAsync(targetUserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size420x420)
-			if myToken == currentSearchToken then avatar2DImage.Image = fullBody end
-		end)
-	end)
-
-	userIdLabel.Text = "User ID: " .. tostring(targetUserId)
-	joinGameBtn.Visible = false
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		local topGame = nil
-		pcall(function()
-			if httpRequest then
-				local gamesRes = httpRequest({
-					Url = "https://games.roblox.com/v2/users/" .. tostring(targetUserId) .. "/games?accessFilter=Public&limit=25&sortOrder=Desc",
-					Method = "GET"
-				})
-				if gamesRes and gamesRes.Body then
-					local decGames = HttpService:JSONDecode(gamesRes.Body)
-					if decGames and type(decGames.data) == "table" then
-						for _, g in ipairs(decGames.data) do
-							local visits = tonumber(g.placeVisits) or tonumber(g.visits) or 0
-							if not topGame or visits > topGame.visits then
-								topGame = {
-									name = g.name or "Unknown Place",
-									universeId = g.id,
-									placeId = g.rootPlace and g.rootPlace.id or nil,
-									visits = visits
-								}
-							end
-						end
-					end
-				end
-			end
-		end)
-
-		if myToken ~= currentSearchToken then return end
-
-		if topGame then
-			mostVisitedName.Text = tostring(topGame.name)
-			mostVisitedStats.Text = "Visits: " .. formatWithCommas(topGame.visits)
-
-			local resolvedThumb = resolveGameIconRbxThumb(topGame.placeId, topGame.universeId)
-			if myToken == currentSearchToken and resolvedThumb ~= "" then
-				mostVisitedIcon.Image = resolvedThumb
-			end
-
-			if topGame.placeId then
-				mostVisitedPlaceId = tonumber(topGame.placeId)
-				playMostVisitedBtn.Visible = true
-			end
-		else
-			mostVisitedName.Text = "None / Private"
-			mostVisitedStats.Text = "Visits: N/A"
-			mostVisitedIcon.Image = ""
-			playMostVisitedBtn.Visible = false
-		end
-	end)
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		local createdDate = "N/A"
-		pcall(function()
-			if httpRequest then
-				local res = httpRequest({ Url = "https://users.roblox.com/v1/users/" .. tostring(targetUserId), Method = "GET" })
-				if res and res.Body then
-					local dec = HttpService:JSONDecode(res.Body)
-					if dec and dec.created then
-						createdDate = string.sub(dec.created, 1, 10)
-					end
-				end
-			end
-		end)
-		if myToken == currentSearchToken then
-			accountCreatedLabel.Text = "Account Created: " .. createdDate
-		end
-	end)
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		local followersCount = "N/A"
-		local followingCount = "N/A"
-		local friendsCount = "N/A"
-
-		pcall(function()
-			if httpRequest then
-				local resFollowers = httpRequest({ Url = "https://friends.roblox.com/v1/users/" .. tostring(targetUserId) .. "/followers/count", Method = "GET" })
-				if resFollowers and resFollowers.Body then
-					local dec = HttpService:JSONDecode(resFollowers.Body)
-					if dec and dec.count then followersCount = formatWithCommas(dec.count) end
-				end
-
-				local resFollowing = httpRequest({ Url = "https://friends.roblox.com/v1/users/" .. tostring(targetUserId) .. "/followings/count", Method = "GET" })
-				if resFollowing and resFollowing.Body then
-					local dec = HttpService:JSONDecode(resFollowing.Body)
-					if dec and dec.count then followingCount = formatWithCommas(dec.count) end
-				end
-
-				local resFriends = httpRequest({ Url = "https://friends.roblox.com/v1/users/" .. tostring(targetUserId) .. "/friends/count", Method = "GET" })
-				if resFriends and resFriends.Body then
-					local dec = HttpService:JSONDecode(resFriends.Body)
-					if dec and dec.count then friendsCount = formatWithCommas(dec.count) end
-				end
-			end
-		end)
-
-		if myToken == currentSearchToken then
-			socialLabel.Text = string.format("Followers: %s | Following: %s\nFriends: %s", followersCount, followingCount, friendsCount)
-		end
-	end)
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		local presenceData = getGlobalPresence(targetUserId)
-		if myToken ~= currentSearchToken then return end
-
-		if presenceData then
-			local userState = presenceData.userPresenceType
-			if userState == 2 and presenceData.placeId then
-				local gameName = "In-Game"
-				targetPlaceId = presenceData.placeId
-				targetJobId = presenceData.gameId
-				pcall(function()
-					local info = MarketplaceService:GetProductInfo(targetPlaceId)
-					if info and info.Name then gameName = info.Name end
-				end)
-				if myToken ~= currentSearchToken then return end
-				statusLabel.Text = "Status: Playing (" .. gameName .. ")"
-				statusLabel.TextColor3 = Color3.fromRGB(80, 220, 120)
-				joinGameBtn.Visible = true
-			elseif userState == 1 or userState == 3 then
-				statusLabel.Text = userState == 3 and "Status: Online (Studio Mode)" or "Status: Online"
-				statusLabel.TextColor3 = Color3.fromRGB(0, 162, 255)
-				joinGameBtn.Visible = false
-			else
-				statusLabel.Text = "Status: Offline"
-				statusLabel.TextColor3 = Color3.fromRGB(220, 80, 80)
-				joinGameBtn.Visible = false
-			end
-		else
-			local isLocalInGame = false
-			for _, p in ipairs(Players:GetPlayers()) do
-				if p.UserId == targetUserId then
-					isLocalInGame = true
-					targetPlaceId = game.PlaceId
-					targetJobId = game.JobId
-					break
-				end
-			end
-
-			if isLocalInGame then
-				statusLabel.Text = "Status: Playing (Same Server)"
-				statusLabel.TextColor3 = Color3.fromRGB(80, 220, 120)
-				joinGameBtn.Visible = true
-			else
-				statusLabel.Text = "Status: Offline"
-				statusLabel.TextColor3 = Color3.fromRGB(220, 80, 80)
-				joinGameBtn.Visible = false
-			end
-		end
-	end)
-
-	task.spawn(function()
-		if myToken ~= currentSearchToken then return end
-		local accCount, totalRobux = calculateAvatarRobuxCost(targetUserId, function()
-			return myToken ~= currentSearchToken
-		end)
-		if myToken == currentSearchToken then
-			accessoryLabel.Text = "Accessories: " .. tostring(accCount) .. " | Total Cost: " .. formatWithCommas(totalRobux) .. " Robux"
-		end
-	end)
-end
-
--- Play Most Visited Game Button Handler with Auto-Hiding Teleport Error
-playMostVisitedBtn.MouseButton1Click:Connect(function()
-	if not mostVisitedPlaceId or isLaunchingMostVisited then return end
-
-	isLaunchingMostVisited = true
-	activeLaunchToken += 1
-	local myLaunchToken = activeLaunchToken
-
-	playMostVisitedBtn.Text = "Launching..."
-	playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(215, 155, 45)
-	setServerStatusMessage("Launching Most Visited Game...", Color3.fromRGB(240, 180, 60))
-
-	local ok, err = pcall(function()
-		TeleportService:Teleport(mostVisitedPlaceId, player)
-	end)
-
-	if not ok then
-		isLaunchingMostVisited = false
-		playMostVisitedBtn.Text = "▶ Play"
-		playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(45, 185, 95)
-		setServerStatusMessage("Teleport Failed: " .. tostring(err), Color3.fromRGB(255, 80, 80), 3.5)
-		return
-	end
-
-	task.spawn(function()
-		local elapsed = 0
-		while elapsed < 10 do
-			task.wait(0.5)
-			elapsed += 0.5
-			if myLaunchToken ~= activeLaunchToken or not isLaunchingMostVisited then
-				return
-			end
-		end
-
-		if myLaunchToken == activeLaunchToken and isLaunchingMostVisited then
-			isLaunchingMostVisited = false
-			playMostVisitedBtn.Text = "▶ Play"
-			playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(45, 185, 95)
-			setServerStatusMessage("Teleport Failed: Request timed out", Color3.fromRGB(255, 80, 80), 3.5)
-		end
-	end)
-end)
-
-copyIdBtn.MouseButton1Click:Connect(function()
-	if activeUserId then
-		pcall(function()
-			setclipboard(tostring(activeUserId))
-		end)
-		copyIdBtn.Text = "Copied!"
-		task.wait(1.5)
-		copyIdBtn.Text = "Copy ID"
-	end
-end)
-
-joinGameBtn.MouseButton1Click:Connect(function()
-	if targetPlaceId then
-		setServerStatusMessage("Connecting to Player Server...", Color3.fromRGB(240, 180, 60))
-
-		if game.PlaceId == targetPlaceId and targetJobId then
-			local success, err = pcall(function()
-				TeleportService:TeleportToPlaceInstance(targetPlaceId, targetJobId, player)
-			end)
-			if not success then
-				setServerStatusMessage("Teleport Failed: " .. tostring(err), Color3.fromRGB(255, 80, 80), 3.5)
-			end
-		else
-			if targetJobId and queueTeleport then
-				pcall(function()
-					queueTeleport(string.format([[
-						repeat task.wait(0.5) until game:IsLoaded()
-						local tp = game:GetService("TeleportService")
-						local p = game.Players.LocalPlayer
-						tp:TeleportToPlaceInstance(%s, "%s", p)
-					]], tostring(targetPlaceId), tostring(targetJobId)))
-				end)
-			end
-
-			local success, err = pcall(function()
-				TeleportService:Teleport(targetPlaceId, player)
-			end)
-
-			if not success then
-				setServerStatusMessage("Teleport Failed: " .. tostring(err or "Server Full / Private Game"), Color3.fromRGB(255, 80, 80), 3.5)
-			end
-		end
-	end
-end)
-
-profileCloseBtn.MouseButton1Click:Connect(function()
-	currentSearchToken += 1
-	activeLaunchToken += 1
-	isLaunchingMostVisited = false
-	profileContainer.Visible = false
-	profileContainer:SetAttribute("WasOpen", false)
-	loginContainer.Visible = true
-	usernameBox.Text = ""
-	playMostVisitedBtn.Visible = false
-	playMostVisitedBtn.Text = "▶ Play"
-	playMostVisitedBtn.BackgroundColor3 = Color3.fromRGB(45, 185, 95)
-	setServerStatusMessage("")
-end)
-
--- -------------------------------------------------------------
--- UPGRADED EXIT MODAL OPEN / CLOSE / CONFIRM TWEEN ANIMATIONS
--- -------------------------------------------------------------
-local isExitModalOpen = false
-
-local function openExitModal()
-	if isExitModalOpen then return end
-	isExitModalOpen = true
-
-	exitBackdrop.Visible = true
-	warningShadow.Visible = true
-	warningFrame.Visible = true
-
-	exitBackdrop.BackgroundTransparency = 1
-	warningFrame.Size = UDim2.new(0, 240, 0, 130)
-	warningFrame.Position = UDim2.new(0.5, 0, 0.56, 0)
-	warningFrame.BackgroundTransparency = 1
-	warningShadow.Size = UDim2.new(0, 274, 0, 164)
-	warningShadow.Position = UDim2.new(0.5, 0, 0.56, 4)
-	warningShadow.ImageTransparency = 1
-
-	warnStroke.Transparency = 1
-	warnTopAccent.BackgroundTransparency = 1
-	warnIconBadge.BackgroundTransparency = 1
-	warnBadgeStroke.Transparency = 1
-	warnIconLabel.TextTransparency = 1
-	warnText.TextTransparency = 1
-	warnSubText.TextTransparency = 1
-	noBtn.BackgroundTransparency = 1
-	noBtn.TextTransparency = 1
-	noStroke.Transparency = 1
-	yesBtn.BackgroundTransparency = 1
-	yesBtn.TextTransparency = 1
-	yesStroke.Transparency = 1
-
-	local popInfo = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	local fadeInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-
-	TweenService:Create(exitBackdrop, fadeInfo, { BackgroundTransparency = 0.48 }):Play()
-	TweenService:Create(warningFrame, popInfo, {
-		Size = UDim2.new(0, 310, 0, 180),
-		Position = UDim2.new(0.5, 0, 0.5, 0),
-		BackgroundTransparency = 0.04
-	}):Play()
-	TweenService:Create(warningShadow, popInfo, {
-		Size = UDim2.new(0, 344, 0, 214),
-		Position = UDim2.new(0.5, 0, 0.5, 4),
-		ImageTransparency = 0.25
-	}):Play()
-
-	TweenService:Create(warnStroke, fadeInfo, { Transparency = 0 }):Play()
-	TweenService:Create(warnTopAccent, fadeInfo, { BackgroundTransparency = 0 }):Play()
-	TweenService:Create(warnIconBadge, fadeInfo, { BackgroundTransparency = 0 }):Play()
-	TweenService:Create(warnBadgeStroke, fadeInfo, { Transparency = 0.15 }):Play()
-	TweenService:Create(warnIconLabel, fadeInfo, { TextTransparency = 0 }):Play()
-	TweenService:Create(warnText, fadeInfo, { TextTransparency = 0 }):Play()
-	TweenService:Create(warnSubText, fadeInfo, { TextTransparency = 0 }):Play()
-	TweenService:Create(noBtn, fadeInfo, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
-	TweenService:Create(noStroke, fadeInfo, { Transparency = 0.35 }):Play()
-	TweenService:Create(yesBtn, fadeInfo, { BackgroundTransparency = 0, TextTransparency = 0 }):Play()
-	TweenService:Create(yesStroke, fadeInfo, { Transparency = 0.2 }):Play()
-end
-
-local function closeExitModal()
-	if not isExitModalOpen then return end
-	isExitModalOpen = false
-
-	local hideInfo = TweenInfo.new(0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-
-	TweenService:Create(exitBackdrop, hideInfo, { BackgroundTransparency = 1 }):Play()
-	local frameTween = TweenService:Create(warningFrame, hideInfo, {
-		Size = UDim2.new(0, 250, 0, 140),
-		Position = UDim2.new(0.5, 0, 0.54, 0),
-		BackgroundTransparency = 1
-	})
-	TweenService:Create(warningShadow, hideInfo, {
-		Size = UDim2.new(0, 284, 0, 174),
-		Position = UDim2.new(0.5, 0, 0.54, 4),
-		ImageTransparency = 1
-	}):Play()
-
-	TweenService:Create(warnStroke, hideInfo, { Transparency = 1 }):Play()
-	TweenService:Create(warnTopAccent, hideInfo, { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(warnIconBadge, hideInfo, { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(warnBadgeStroke, hideInfo, { Transparency = 1 }):Play()
-	TweenService:Create(warnIconLabel, hideInfo, { TextTransparency = 1 }):Play()
-	TweenService:Create(warnText, hideInfo, { TextTransparency = 1 }):Play()
-	TweenService:Create(warnSubText, hideInfo, { TextTransparency = 1 }):Play()
-	TweenService:Create(noBtn, hideInfo, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
-	TweenService:Create(noStroke, hideInfo, { Transparency = 1 }):Play()
-	TweenService:Create(yesBtn, hideInfo, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
-	TweenService:Create(yesStroke, hideInfo, { Transparency = 1 }):Play()
-
-	frameTween:Play()
-	frameTween.Completed:Wait()
-	if not isExitModalOpen then
-		warningFrame.Visible = false
-		warningShadow.Visible = false
-		exitBackdrop.Visible = false
-	end
-end
-
-mainCloseBtn.MouseButton1Click:Connect(openExitModal)
-noBtn.MouseButton1Click:Connect(closeExitModal)
-exitBackdrop.MouseButton1Click:Connect(closeExitModal)
-
-yesBtn.MouseButton1Click:Connect(function()
-	local exitInfo = TweenInfo.new(0.38, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	local fadeOutInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-
-	TweenService:Create(exitBackdrop, fadeOutInfo, { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(warningFrame, exitInfo, {
-		Size = UDim2.new(0, 0, 0, 0),
-		BackgroundTransparency = 1
-	}):Play()
-	TweenService:Create(warningShadow, exitInfo, {
-		Size = UDim2.new(0, 0, 0, 0),
-		ImageTransparency = 1
-	}):Play()
-
-	TweenService:Create(mainFrame, exitInfo, {
-		Size = UDim2.new(0, 0, 0, 0),
-		BackgroundTransparency = 1
-	}):Play()
-	TweenService:Create(innerShadow, exitInfo, {
-		Size = UDim2.new(0, 0, 0, 0),
-		ImageTransparency = 1
-	}):Play()
-	TweenService:Create(outerShadow, exitInfo, {
-		Size = UDim2.new(0, 0, 0, 0),
-		ImageTransparency = 1
-	}):Play()
-
-	task.wait(0.4)
-	screenGui:Destroy()
-end)
-
-submitBtn.MouseButton1Click:Connect(onUserSubmitted)
-usernameBox.FocusLost:Connect(function(enterPressed)
-	if enterPressed then
-		onUserSubmitted()
-	end
-end)
-
-for _, descendant in ipairs(screenGui:GetDescendants()) do
-	if descendant:IsA("GuiButton") then
-		descendant.MouseButton1Click:Connect(playClickSound)
-	end
-end
